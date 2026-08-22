@@ -47,6 +47,8 @@ const getItinerary = async (tripId, userId) => {
       startDate: trip.start_date,
       endDate: trip.end_date,
       coverPhotoUrl: trip.cover_photo_url,
+      budgetLimit: trip.budget_limit ? Number(trip.budget_limit) : null,
+      budgetCurrency: trip.budget_currency || 'EUR',
     },
     stops: stops.map((stop) => ({
       id: stop.id,
