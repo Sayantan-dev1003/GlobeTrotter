@@ -73,7 +73,6 @@ export default function AppLayout({ children, title = 'Dashboard', subtitle }) {
             isExpanded={isSidebarExpanded} 
             onClick={() => navigate('/trips')}
           />
-          <NavItem icon={<Compass />} label="Discover" isExpanded={isSidebarExpanded} />
           <NavItem 
             icon={<Share2 />} 
             label="Your Itineraries" 
@@ -89,7 +88,6 @@ export default function AppLayout({ children, title = 'Dashboard', subtitle }) {
             onClick={() => navigate('/public-itineraries')}
           />
           <NavItem icon={<Wallet />} label="Budget" isExpanded={isSidebarExpanded} />
-          <NavItem icon={<Heart />} label="Saved" isExpanded={isSidebarExpanded} />
         </nav>
 
         <div className="mt-auto p-3 border-t border-border">
@@ -144,7 +142,6 @@ export default function AppLayout({ children, title = 'Dashboard', subtitle }) {
       <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-surface/90 backdrop-blur-md border-t border-border flex items-center justify-around p-3 z-50 pb-safe">
         <MobileNavItem icon={<LayoutDashboard />} active={currentPath === '/dashboard'} onClick={() => navigate('/dashboard')} />
         <MobileNavItem icon={<PlaneTakeoff />} active={currentPath.startsWith('/trips')} onClick={() => navigate('/trips')} />
-        <MobileNavItem icon={<Compass />} />
         <MobileNavItem icon={<Globe />} active={currentPath.startsWith('/public-itineraries')} onClick={() => navigate('/public-itineraries')} />
       </nav>
     </div>
