@@ -6,7 +6,7 @@ import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 import MyTrips from './pages/MyTrips';
 import CreateTrip from './pages/CreateTrip';
-import BuildItinerary from './pages/BuildItinerary';
+import DetailedViewItinerary from './pages/DetailedViewItinerary';
 import ViewItinerary from './pages/ViewItinerary';
 import Settings from './pages/Settings';
 
@@ -38,7 +38,7 @@ function App() {
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/trips" element={<MyTrips />} />
         <Route path="/trips/create" element={<CreateTrip />} />
-        <Route path="/trips/:id/build" element={<BuildItinerary />} />
+        <Route path="/trips/:id/build" element={<DetailedViewItinerary />} />
         <Route path="/trips/:id" element={<ViewItinerary />} />
         <Route path="/settings" element={<Settings />} />
       </Routes>
