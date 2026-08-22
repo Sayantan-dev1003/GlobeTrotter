@@ -1,0 +1,70 @@
+// src/validators/trip.validator.js
+
+const { z } = require("zod");
+const AppError = require("../utils/AppError");
+
+const dateString = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be in YYYY-MM-DD format");
+
+const createTripSchema = z
+  .object({
+    name: z.string().min(1).max(200),
+    description: z.string().optional(),
+    startDate: dateString,
+    endDate: dateString,
+    coverPhotoUrl: z.string().url().optional().or(z.literal("")),
+    budgetLimit: z.number().positive().optional(),
+    budgetCurrency: z.string().length(3).optional(),
+  })
+  .refine((data) => new Date(data.startDate) <= new Date(data.endDate), {
+    message: "startDate must be on or before endDate",
+    path: ["startDate"],
+  });
+
+const updateTripSchema = z
+  .object({
+    name: z.string().min(1).max(200).optional(),
+    description: z.string().optional(),
+    startDate: dateString.optional(),
+    endDate: dateString.optional(),
+    coverPhotoUrl: z.string().url().optional().or(z.literal("")),
+    budgetLimit: z.number().positive().optional(),
+    budgetCurrency: z.string().length(3).optional(),
+  })
+  .refine(
+    (data) => {
+      if (data.startDate && data.endDate) {
+        return new Date(data.startDate) <= new Date(data.endDate);
+      }
+      return true;
+    },
+    {
+      message: "startDate must be on or before endDate",
+      path: ["startDate"],
+    }
+  );
+
+const updateBudgetSchema = z.object({
+  budgetLimit: z.number().positive(),
+  budgetCurrency: z.string().length(3),
+});
+
+const validate = (schema) => (req, res, next) => {
+  const result = schema.safeParse(req.body);
+  if (!result.success) {
+    const details = result.error.errors.map((e) => ({
+      field: e.path.join("."),
+      message: e.message,
+    }));
+    return next(new AppError("Request validation failed.", 400, "VALIDATION_ERROR", details));
+  }
+  req.validatedBody = result.data;
+  next();
+};
+
+module.exports = {
+  validateCreateTrip: validate(createTripSchema),
+  validateUpdateTrip: validate(updateTripSchema),
+  validateUpdateBudget: validate(updateBudgetSchema),
+};
