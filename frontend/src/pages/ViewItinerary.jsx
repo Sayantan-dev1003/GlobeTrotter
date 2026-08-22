@@ -20,7 +20,9 @@ import {
   CalendarDays,
   Coins,
   Search,
-  AlertCircle
+  AlertCircle,
+  ArrowRight,
+  Check
 } from 'lucide-react';
 
 const COUNTRY_CURRENCY_MAP = {
@@ -67,8 +69,9 @@ export default function ViewItinerary() {
   const [activitiesLoading, setActivitiesLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  // Modal State for adding City / Stop
+  // Modal State for adding City / Stop (2-step flow)
   const [cityModalOpen, setCityModalOpen] = useState(false);
+  const [cityModalStep, setCityModalStep] = useState(1); // 1: City Search & Grid, 2: Split View (Details & Form)
   const [editingStop, setEditingStop] = useState(null);
   const [selectedCityId, setSelectedCityId] = useState('');
   const [cityStartDate, setCityStartDate] = useState('');
@@ -269,6 +272,7 @@ export default function ViewItinerary() {
   // --- CITY / STOP ACTIONS (Connected to DB API) ---
   const openAddCityModal = () => {
     setEditingStop(null);
+    setCityModalStep(1);
     const initialCity = availableCities[0];
     setSelectedCityId(initialCity ? initialCity.id : '');
     setCityStartDate(trip.startDate || '');
@@ -280,6 +284,7 @@ export default function ViewItinerary() {
 
   const openEditCityModal = (stop) => {
     setEditingStop(stop);
+    setCityModalStep(2);
     setSelectedCityId(stop.cityId || stop.city?.id);
     setCityStartDate(stop.startDate);
     setCityEndDate(stop.endDate);
@@ -837,100 +842,255 @@ export default function ViewItinerary() {
 
       </div>
 
-      {/* --- CENTER MODAL: ADD / EDIT CITY (DYNAMICALLY FROM DB) --- */}
+      {/* --- CENTER MODAL: ADD / EDIT CITY (2-STEP FLOW) --- */}
       {cityModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-surface rounded-3xl border border-border shadow-2xl max-w-lg w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-            <div className="p-6 border-b border-border flex items-center justify-between bg-gray-50/50">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-primary text-white flex items-center justify-center">
-                  <Building2 className="w-4 h-4" />
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          
+          {/* STEP 1: City Search & Photo Grid */}
+          {cityModalStep === 1 ? (
+            <div className="bg-surface rounded-3xl border border-border shadow-2xl max-w-2xl w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+              
+              {/* Header */}
+              <div className="p-6 border-b border-border flex items-center justify-between bg-gray-50/50">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-primary text-white flex items-center justify-center shadow-sm">
+                    <Building2 className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-lg text-primary-text">Select a City to Add</h3>
+                    <span className="text-xs text-secondary-text">
+                      Step 1 of 2 • Sequential Stop #{editingStop ? editingStop.order : stops.length + 1}
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="font-bold text-lg text-primary-text">
-                    {editingStop ? 'Edit City Stop' : 'Add City to Trip'}
-                  </h3>
-                  <span className="text-xs text-secondary-text">
-                    Sequential Stop #{editingStop ? editingStop.order : stops.length + 1}
-                  </span>
-                </div>
-              </div>
-              <button 
-                onClick={() => setCityModalOpen(false)} 
-                className="w-8 h-8 rounded-full border border-border flex items-center justify-center text-secondary-text hover:text-primary cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-6 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-primary-text mb-1.5">Search & Select Destination City</label>
-                <div className="relative mb-2">
-                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-secondary-text" />
-                  <input 
-                    type="text" 
-                    placeholder="Search city name or country..." 
-                    value={citySearchQuery}
-                    onChange={(e) => setCitySearchQuery(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2 rounded-xl bg-background border border-border text-xs outline-none focus:border-primary"
-                  />
-                </div>
-                <select
-                  value={selectedCityId}
-                  onChange={(e) => setSelectedCityId(e.target.value)}
-                  className="w-full px-4 py-3 rounded-2xl bg-surface border border-border focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none text-sm text-primary-text font-medium cursor-pointer"
+                <button 
+                  onClick={() => setCityModalOpen(false)} 
+                  className="w-8 h-8 rounded-full border border-border flex items-center justify-center text-secondary-text hover:text-primary cursor-pointer"
                 >
-                  {filteredCities.map(c => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}, {c.country_name} ({getCurrencyForCity(c)})
-                    </option>
-                  ))}
-                </select>
+                  <X className="w-4 h-4" />
+                </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-primary-text mb-1.5">Start Date</label>
-                  <input 
-                    type="date" 
-                    value={cityStartDate}
-                    onChange={(e) => setCityStartDate(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-2xl bg-surface border border-border focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none text-xs text-primary-text font-medium"
-                  />
+              {/* Search Bar & Go Button */}
+              <div className="p-6 pb-3 space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex-1 relative">
+                    <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-secondary-text" />
+                    <input 
+                      type="text" 
+                      placeholder="Search city name or country..." 
+                      value={citySearchQuery}
+                      onChange={(e) => setCitySearchQuery(e.target.value)}
+                      className="w-full pl-10 pr-4 py-3 rounded-2xl bg-surface border border-border focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none text-xs text-primary-text font-medium shadow-sm"
+                    />
+                  </div>
+                  <Button 
+                    onClick={() => selectedCityId && setCityModalStep(2)} 
+                    disabled={!selectedCityId}
+                    className="px-6 py-3 rounded-2xl text-xs font-semibold shadow-soft flex items-center gap-1.5 h-auto flex-shrink-0"
+                  >
+                    <span>Go</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Button>
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-primary-text mb-1.5">End Date</label>
-                  <input 
-                    type="date" 
-                    value={cityEndDate}
-                    onChange={(e) => setCityEndDate(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-2xl bg-surface border border-border focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none text-xs text-primary-text font-medium"
-                  />
+                <p className="text-xs text-secondary-text font-medium">
+                  Select a city below and click <span className="text-primary font-bold">Go</span> to schedule dates:
+                </p>
+              </div>
+
+              {/* City Photo Cards Grid */}
+              <div className="px-6 pb-6">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 max-h-[380px] overflow-y-auto pr-1">
+                  {filteredCities.map((c) => {
+                    const isSelected = selectedCityId === c.id;
+                    return (
+                      <div
+                        key={c.id}
+                        onClick={() => setSelectedCityId(c.id)}
+                        onDoubleClick={() => {
+                          setSelectedCityId(c.id);
+                          setCityModalStep(2);
+                        }}
+                        className={`h-36 rounded-2xl overflow-hidden relative cursor-pointer group border-2 transition-all ${
+                          isSelected 
+                            ? 'border-primary ring-4 ring-primary/20 shadow-md scale-[1.02]' 
+                            : 'border-border/60 hover:border-primary/40 hover:shadow-sm'
+                        }`}
+                      >
+                        <img 
+                          src={c.image_url || `https://source.unsplash.com/400x400/?${encodeURIComponent(c.name)}`} 
+                          alt={c.name}
+                          className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 ease-out"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent flex flex-col justify-end p-3 text-white">
+                          <span className="font-bold text-sm line-clamp-1">{c.name}</span>
+                          <span className="text-[11px] text-white/80 line-clamp-1">{c.country_name}</span>
+                        </div>
+
+                        {isSelected && (
+                          <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center shadow-md">
+                            <Check className="w-3 h-3" />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-primary-text mb-1.5">Notes (Optional)</label>
-                <textarea 
-                  rows="2"
-                  placeholder="e.g. Hotel reservation, key landmarks to cover..."
-                  value={cityNotes}
-                  onChange={(e) => setCityNotes(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-2xl bg-surface border border-border focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none text-xs text-primary-text resize-none"
-                />
+              {/* Footer */}
+              <div className="p-4 border-t border-border bg-gray-50/50 flex items-center justify-between">
+                <span className="text-xs text-secondary-text">
+                  {selectedCityId ? `Selected: ${availableCities.find(c => c.id === selectedCityId)?.name}` : 'Select a destination'}
+                </span>
+                <div className="flex items-center gap-2.5">
+                  <Button variant="outline" className="rounded-xl text-xs px-4" onClick={() => setCityModalOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button 
+                    className="rounded-xl text-xs px-5 shadow-soft flex items-center gap-1"
+                    onClick={() => selectedCityId && setCityModalStep(2)}
+                    disabled={!selectedCityId}
+                  >
+                    <span>Next</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Button>
+                </div>
               </div>
-            </div>
 
-            <div className="p-4 border-t border-border bg-gray-50/50 flex justify-end gap-3">
-              <Button variant="outline" className="rounded-xl text-xs px-4" onClick={() => setCityModalOpen(false)}>
-                Cancel
-              </Button>
-              <Button className="rounded-xl text-xs px-5 shadow-soft" onClick={handleSaveCity} disabled={!selectedCityId}>
-                {editingStop ? 'Save Changes' : 'Add City'}
-              </Button>
             </div>
-          </div>
+          ) : (
+            /* STEP 2: Split View (Left 50% City Showcase, Right 50% Date/Notes Form) */
+            <div className="bg-surface rounded-3xl border border-border shadow-2xl max-w-4xl w-full overflow-hidden flex flex-col md:flex-row animate-in fade-in zoom-in-95 duration-200">
+              
+              {/* LEFT HALF: Full Image with City Details Over Image */}
+              {(() => {
+                const selectedCity = availableCities.find(c => c.id === selectedCityId) || availableCities[0];
+                return (
+                  <div className="md:w-1/2 relative min-h-[260px] md:min-h-[480px] flex flex-col justify-between p-6 md:p-8 text-white overflow-hidden bg-gray-900">
+                    <img 
+                      src={selectedCity?.image_url || `https://source.unsplash.com/600x800/?${encodeURIComponent(selectedCity?.name || 'travel')}`} 
+                      alt={selectedCity?.name} 
+                      className="absolute inset-0 w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/50 to-black/30" />
+
+                    {/* Top Stop Badge */}
+                    <div className="relative z-10 flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md border border-white/30 text-xs font-bold text-white shadow-sm">
+                        <MapPin className="w-3 h-3" />
+                        Stop #{editingStop ? editingStop.order : stops.length + 1}
+                      </span>
+                      <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-primary/80 backdrop-blur-md text-xs font-semibold text-white">
+                        {getCurrencyForCity(selectedCity)} Currency
+                      </span>
+                    </div>
+
+                    {/* Bottom Details Over Image */}
+                    <div className="relative z-10 space-y-2">
+                      <span className="text-xs uppercase tracking-wider text-white/70 font-semibold">
+                        Destination Spotlight
+                      </span>
+                      <h3 className="text-3xl md:text-4xl font-extrabold text-white leading-tight">
+                        {selectedCity?.name}
+                      </h3>
+                      <div className="flex items-center gap-2 text-white/90 text-sm font-medium">
+                        <MapPin className="w-4 h-4 text-accent" />
+                        <span>{selectedCity?.country_name}</span>
+                      </div>
+                      {selectedCity?.description && (
+                        <p className="text-xs text-white/80 leading-relaxed line-clamp-3 pt-1">
+                          {selectedCity.description}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* RIGHT HALF: Schedule & Notes Form */}
+              <div className="md:w-1/2 p-6 md:p-8 flex flex-col justify-between space-y-6 bg-surface">
+                
+                <div className="space-y-5">
+                  <div className="flex items-center justify-between pb-3 border-b border-border/80">
+                    <div>
+                      <h4 className="text-xl font-bold text-primary-text">
+                        {editingStop ? 'Edit Stop Details' : 'Schedule This Stop'}
+                      </h4>
+                      <p className="text-xs text-secondary-text mt-0.5">
+                        Set your dates and travel notes for this destination.
+                      </p>
+                    </div>
+                    <button 
+                      onClick={() => setCityModalOpen(false)} 
+                      className="w-8 h-8 rounded-full border border-border flex items-center justify-center text-secondary-text hover:text-primary cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* Form Inputs */}
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-primary-text mb-1.5">Start Date</label>
+                        <input 
+                          type="date" 
+                          value={cityStartDate}
+                          onChange={(e) => setCityStartDate(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-2xl bg-surface border border-border focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none text-xs text-primary-text font-medium"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-primary-text mb-1.5">End Date</label>
+                        <input 
+                          type="date" 
+                          value={cityEndDate}
+                          onChange={(e) => setCityEndDate(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-2xl bg-surface border border-border focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none text-xs text-primary-text font-medium"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-primary-text mb-1.5">Stop Notes & Details (Optional)</label>
+                      <textarea 
+                        rows="4"
+                        placeholder="e.g. Hotel check-in info, flight reference, key neighborhoods or sights to explore..."
+                        value={cityNotes}
+                        onChange={(e) => setCityNotes(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-2xl bg-surface border border-border focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none text-xs text-primary-text resize-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Footer Buttons */}
+                <div className="pt-4 border-t border-border/80 flex items-center justify-between gap-3">
+                  <Button 
+                    variant="outline" 
+                    className="rounded-xl text-xs px-4 flex items-center gap-1.5" 
+                    onClick={() => setCityModalStep(1)}
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>Change City</span>
+                  </Button>
+
+                  <div className="flex items-center gap-2">
+                    <Button variant="outline" className="rounded-xl text-xs px-3.5" onClick={() => setCityModalOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button className="rounded-xl text-xs px-5 shadow-soft" onClick={handleSaveCity}>
+                      {editingStop ? 'Save Changes' : 'Add City to Trip'}
+                    </Button>
+                  </div>
+                </div>
+
+              </div>
+
+            </div>
+          )}
+
         </div>
       )}
 
