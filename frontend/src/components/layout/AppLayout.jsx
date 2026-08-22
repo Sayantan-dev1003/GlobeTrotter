@@ -31,10 +31,10 @@ export default function AppLayout({ children, title = 'Dashboard', subtitle }) {
   return (
     <div className="min-h-screen bg-background relative overflow-hidden">
       
-      {/* Desktop Sidebar (Collapsible & Smooth Hover) */}
+      {/* Desktop Sidebar (Themed Deep Teal with Smooth Hover) */}
       <aside 
-        className={`hidden lg:flex flex-col fixed top-0 left-0 h-screen bg-surface border-r border-border z-50 transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] shadow-lg overflow-hidden ${
-          isSidebarExpanded ? 'w-64 shadow-2xl' : 'w-20'
+        className={`hidden lg:flex flex-col fixed top-0 left-0 h-screen bg-gradient-to-b from-[#0F4C5C] via-[#0E4554] to-[#0A333E] border-r border-white/10 z-50 transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] shadow-2xl overflow-hidden ${
+          isSidebarExpanded ? 'w-64' : 'w-20'
         }`}
         onMouseEnter={() => setIsSidebarExpanded(true)}
         onMouseLeave={() => setIsSidebarExpanded(false)}
@@ -44,16 +44,16 @@ export default function AppLayout({ children, title = 'Dashboard', subtitle }) {
           className="flex items-center h-20 px-4 cursor-pointer flex-shrink-0"
           onClick={() => navigate('/dashboard')}
         >
-          <div className="w-11 h-11 rounded-2xl bg-primary flex items-center justify-center flex-shrink-0 shadow-soft">
+          <div className="w-11 h-11 rounded-2xl bg-white/15 border border-white/20 backdrop-blur-md flex items-center justify-center flex-shrink-0 shadow-soft">
             <PlaneTakeoff className="w-5 h-5 text-white" />
           </div>
           <div className={`ml-3.5 flex flex-col transition-all duration-300 ease-out ${
             isSidebarExpanded ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-3 pointer-events-none'
           }`}>
-            <span className="text-lg font-black tracking-tight text-primary-text whitespace-nowrap">
+            <span className="text-lg font-black tracking-tight text-white whitespace-nowrap">
               GlobeTrotter
             </span>
-            <span className="text-[10px] font-semibold text-secondary-text tracking-wider uppercase whitespace-nowrap">
+            <span className="text-[9px] font-bold text-[#F4C95D] tracking-widest uppercase whitespace-nowrap">
               Travel Planner
             </span>
           </div>
@@ -99,7 +99,7 @@ export default function AppLayout({ children, title = 'Dashboard', subtitle }) {
         </nav>
 
         {/* Settings / Footer */}
-        <div className="p-3 border-t border-border/80 flex-shrink-0">
+        <div className="p-3 border-t border-white/10 flex-shrink-0">
           <NavItem 
             icon={<Settings />} 
             label="Settings" 
@@ -154,7 +154,7 @@ export default function AppLayout({ children, title = 'Dashboard', subtitle }) {
       </main>
 
       {/* Mobile Bottom Nav */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-surface/90 backdrop-blur-md border-t border-border flex items-center justify-around p-3 z-50 pb-safe">
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-[#0F4C5C]/95 text-white backdrop-blur-md border-t border-white/10 flex items-center justify-around p-3 z-50 pb-safe">
         <MobileNavItem icon={<LayoutDashboard />} active={currentPath === '/dashboard'} onClick={() => navigate('/dashboard')} />
         <MobileNavItem icon={<PlaneTakeoff />} active={currentPath.startsWith('/trips')} onClick={() => navigate('/trips')} />
         <MobileNavItem icon={<Globe />} active={currentPath.startsWith('/public-itineraries')} onClick={() => navigate('/public-itineraries')} />
@@ -167,16 +167,16 @@ function NavItem({ icon, label, active, isExpanded, onClick }) {
   return (
     <div 
       onClick={onClick}
-      className={`group flex items-center h-12 rounded-2xl cursor-pointer font-medium transition-colors duration-200 overflow-hidden ${
+      className={`group flex items-center h-12 rounded-2xl cursor-pointer font-medium transition-all duration-200 overflow-hidden ${
         active 
-          ? 'bg-primary/10 text-primary font-semibold' 
-          : 'text-secondary-text hover:bg-gray-100/70 hover:text-primary-text'
+          ? 'bg-white text-[#0F4C5C] font-bold shadow-lg shadow-black/10' 
+          : 'text-white/70 hover:bg-white/10 hover:text-white'
       }`}
       title={!isExpanded ? label : undefined}
     >
       <div className="w-14 flex items-center justify-center flex-shrink-0">
         {React.cloneElement(icon, { 
-          className: `w-5 h-5 transition-transform duration-200 ${!isExpanded ? 'group-hover:scale-110' : ''} ${active ? 'text-primary' : 'text-secondary-text group-hover:text-primary-text'}` 
+          className: `w-5 h-5 transition-transform duration-200 ${!isExpanded ? 'group-hover:scale-110' : ''} ${active ? 'text-[#0F4C5C]' : 'text-white/75 group-hover:text-white'}` 
         })}
       </div>
       <span className={`text-sm tracking-tight whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
@@ -193,7 +193,7 @@ function MobileNavItem({ icon, active, onClick }) {
     <div 
       onClick={onClick}
       className={`p-3 rounded-2xl cursor-pointer transition-colors ${
-        active ? 'bg-primary/10 text-primary' : 'text-secondary-text hover:bg-gray-50'
+        active ? 'bg-white/20 text-white' : 'text-white/60 hover:text-white hover:bg-white/10'
       }`}
     >
       {React.cloneElement(icon, { className: 'w-6 h-6' })}

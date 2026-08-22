@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import AppLayout from '../components/layout/AppLayout';
 import { Button } from '../components/ui/Button';
-import { Search, Filter, ListOrdered, Calendar, Plus, Compass, ArrowRight, Clock, MapPin } from 'lucide-react';
+import { Search, Calendar, Plus, Compass, ArrowRight, Clock, MapPin, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 export default function MyTrips() {
@@ -9,6 +9,7 @@ export default function MyTrips() {
   const [trips, setTrips] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'upcoming' | 'ongoing' | 'completed'
 
   useEffect(() => {
     const fetchTrips = async () => {
@@ -192,6 +193,12 @@ export default function MyTrips() {
 
   const hasAnyTrips = ongoingTrips.length > 0 || upcomingTrips.length > 0 || completedTrips.length > 0;
 
+  const currentVisibleTrips = 
+    statusFilter === 'upcoming' ? upcomingTrips :
+    statusFilter === 'ongoing' ? ongoingTrips :
+    statusFilter === 'completed' ? completedTrips :
+    filteredTrips;
+
   return (
     <AppLayout 
       title="Your Travel Journeys" 
@@ -199,8 +206,10 @@ export default function MyTrips() {
     >
       <div className="p-4 lg:p-8 max-w-6xl mx-auto w-full pb-24 lg:pb-8 space-y-8">
         
-        {/* Search & Filters & New Trip Control Bar */}
-        <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
+        {/* Search & Status Filter & New Trip Control Bar */}
+        <div className="flex flex-col lg:flex-row gap-4 items-stretch lg:items-center justify-between">
+          
+          {/* Search Box */}
           <div className="flex-1 relative w-full">
             <Search className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-secondary-text" />
             <input 
@@ -208,30 +217,94 @@ export default function MyTrips() {
               placeholder="Search your trips by name or description..." 
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-surface border border-border/80 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none text-primary-text placeholder:text-secondary-text/60 transition-all shadow-sm text-sm"
+              className="w-full pl-12 pr-4 py-3 rounded-2xl bg-surface border border-border/80 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none text-primary-text placeholder:text-secondary-text/60 transition-all shadow-sm text-sm"
             />
           </div>
-          <div className="flex items-center gap-2.5 overflow-x-auto scrollbar-hide w-full md:w-auto pb-1 md:pb-0">
-            <Button variant="outline" className="rounded-2xl bg-surface border-border/80 hover:bg-gray-50 text-secondary-text hover:text-primary-text shadow-sm flex-shrink-0 px-4 py-3 h-auto text-sm font-medium">
-              <Filter className="w-4 h-4 mr-2" />
-              Group by
-            </Button>
-            <Button variant="outline" className="rounded-2xl bg-surface border-border/80 hover:bg-gray-50 text-secondary-text hover:text-primary-text shadow-sm flex-shrink-0 px-4 py-3 h-auto text-sm font-medium">
-              <Filter className="w-4 h-4 mr-2" />
-              Filter
-            </Button>
-            <Button variant="outline" className="rounded-2xl bg-surface border-border/80 hover:bg-gray-50 text-secondary-text hover:text-primary-text shadow-sm flex-shrink-0 px-4 py-3 h-auto text-sm font-medium">
-              <ListOrdered className="w-4 h-4 mr-2" />
-              Sort by...
-            </Button>
+
+          {/* Status Filter Pills & New Trip Button */}
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 justify-between lg:justify-end">
+            
+            {/* Status Filter Buttons */}
+            <div className="flex items-center p-1 bg-surface border border-border/80 rounded-2xl shadow-xs overflow-x-auto">
+              <button
+                type="button"
+                onClick={() => setStatusFilter('all')}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  statusFilter === 'all'
+                    ? 'bg-primary text-white shadow-soft'
+                    : 'text-secondary-text hover:text-primary-text hover:bg-gray-100/60'
+                }`}
+              >
+                <span>All</span>
+                <span className={`text-[10px] px-1.5 py-0.2 rounded-md ${
+                  statusFilter === 'all' ? 'bg-white/20 text-white' : 'bg-gray-100 text-secondary-text'
+                }`}>
+                  {filteredTrips.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setStatusFilter('upcoming')}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  statusFilter === 'upcoming'
+                    ? 'bg-primary text-white shadow-soft'
+                    : 'text-secondary-text hover:text-primary-text hover:bg-gray-100/60'
+                }`}
+              >
+                <span>Upcoming</span>
+                <span className={`text-[10px] px-1.5 py-0.2 rounded-md ${
+                  statusFilter === 'upcoming' ? 'bg-white/20 text-white' : 'bg-gray-100 text-secondary-text'
+                }`}>
+                  {upcomingTrips.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setStatusFilter('ongoing')}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  statusFilter === 'ongoing'
+                    ? 'bg-primary text-white shadow-soft'
+                    : 'text-secondary-text hover:text-primary-text hover:bg-gray-100/60'
+                }`}
+              >
+                <span>Ongoing</span>
+                <span className={`text-[10px] px-1.5 py-0.2 rounded-md ${
+                  statusFilter === 'ongoing' ? 'bg-white/20 text-white' : 'bg-gray-100 text-secondary-text'
+                }`}>
+                  {ongoingTrips.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setStatusFilter('completed')}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  statusFilter === 'completed'
+                    ? 'bg-primary text-white shadow-soft'
+                    : 'text-secondary-text hover:text-primary-text hover:bg-gray-100/60'
+                }`}
+              >
+                <span>Completed</span>
+                <span className={`text-[10px] px-1.5 py-0.2 rounded-md ${
+                  statusFilter === 'completed' ? 'bg-white/20 text-white' : 'bg-gray-100 text-secondary-text'
+                }`}>
+                  {completedTrips.length}
+                </span>
+              </button>
+            </div>
+
+            {/* New Trip Button */}
             <Button 
-              className="rounded-2xl px-5 py-3 h-auto text-sm font-semibold shadow-soft flex items-center justify-center flex-shrink-0"
+              className="rounded-2xl px-5 py-3 h-auto text-xs font-bold shadow-soft flex items-center justify-center flex-shrink-0"
               onClick={() => navigate('/trips/create')}
             >
               <Plus className="w-4 h-4 mr-1.5" />
               New Trip
             </Button>
           </div>
+
         </div>
 
         {/* Trips Content */}
@@ -240,14 +313,20 @@ export default function MyTrips() {
             <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4" />
             <p className="text-secondary-text text-sm">Loading your trips...</p>
           </div>
-        ) : !hasAnyTrips ? (
+        ) : !hasAnyTrips || currentVisibleTrips.length === 0 ? (
           <div className="py-16 px-6 text-center bg-surface rounded-3xl border border-dashed border-border flex flex-col items-center justify-center">
             <div className="w-14 h-14 rounded-2xl bg-primary/5 text-primary flex items-center justify-center mb-3">
               <Compass className="w-7 h-7" />
             </div>
-            <h4 className="text-lg font-bold text-primary-text mb-1">No trips found</h4>
+            <h4 className="text-lg font-bold text-primary-text mb-1">
+              {statusFilter !== 'all' ? `No ${statusFilter} trips found` : 'No trips found'}
+            </h4>
             <p className="text-secondary-text text-sm max-w-sm mb-5">
-              {searchQuery ? "No trips match your search query." : "Ready to explore? Create your first trip and start crafting your custom itinerary."}
+              {searchQuery 
+                ? "No trips match your search query." 
+                : statusFilter !== 'all' 
+                ? `You currently don't have any ${statusFilter} travel journeys.` 
+                : "Ready to explore? Create your first trip and start crafting your custom itinerary."}
             </p>
             <Button 
               onClick={() => navigate('/trips/create')}
@@ -259,9 +338,9 @@ export default function MyTrips() {
           </div>
         ) : (
           <div className="space-y-4">
-            {renderTripSection('Ongoing', ongoingTrips, 'ongoing')}
-            {renderTripSection('Upcoming', upcomingTrips, 'upcoming')}
-            {renderTripSection('Completed', completedTrips, 'completed')}
+            {(statusFilter === 'all' || statusFilter === 'ongoing') && renderTripSection('Ongoing', ongoingTrips, 'ongoing')}
+            {(statusFilter === 'all' || statusFilter === 'upcoming') && renderTripSection('Upcoming', upcomingTrips, 'upcoming')}
+            {(statusFilter === 'all' || statusFilter === 'completed') && renderTripSection('Completed', completedTrips, 'completed')}
           </div>
         )}
       </div>

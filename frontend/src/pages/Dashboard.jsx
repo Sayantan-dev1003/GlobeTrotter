@@ -6,10 +6,7 @@ import {
   PlaneTakeoff, 
   Calendar, 
   MapPin,
-  Heart,
-  Search,
-  Filter,
-  ListOrdered
+  Heart
 } from 'lucide-react';
 
 export default function Dashboard() {
@@ -20,15 +17,20 @@ export default function Dashboard() {
   const [activities, setActivities] = useState([]);
   const [savedDestinations, setSavedDestinations] = useState([]);
   const [trips, setTrips] = useState([]);
+  const [stats, setStats] = useState({
+    upcomingTrips: 0,
+    countriesVisited: 0,
+    savedPlaces: 0,
+  });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchData = async () => {
+    const fetchDashboardData = async () => {
       try {
         setLoading(true);
         const res = await fetch('/api/v1/dashboard', { credentials: 'include' });
         const data = await res.json();
-        
+
         if (res.ok && data.data) {
           const dashboardData = data.data;
           
@@ -36,15 +38,20 @@ export default function Dashboard() {
           setActivities(dashboardData.topActivities || []);
           setSavedDestinations(dashboardData.savedDestinations || []);
           setTrips(dashboardData.trips || []);
+          setStats({
+            upcomingTrips: dashboardData.stats?.upcomingTripsCount || 0,
+            countriesVisited: dashboardData.stats?.countriesVisitedCount || 0,
+            savedPlaces: dashboardData.stats?.savedDestinationsCount || 0,
+          });
         }
-      } catch (error) {
-        console.error('Error fetching dashboard data:', error);
+      } catch (err) {
+        console.error('Failed to load dashboard data:', err);
       } finally {
         setLoading(false);
       }
     };
 
-    fetchData();
+    fetchDashboardData();
   }, []);
 
   return (
@@ -65,32 +72,6 @@ export default function Dashboard() {
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-8 md:p-12">
             <h2 className="text-3xl md:text-5xl font-bold text-white mb-2">Discover Your Next Adventure</h2>
             <p className="text-white/90 text-lg max-w-2xl">Explore breathtaking destinations and plan the trip of a lifetime with GlobeTrotter.</p>
-          </div>
-        </div>
-
-        {/* Search & Filters (Free-standing) */}
-        <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
-          <div className="flex-1 relative w-full">
-            <Search className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-secondary-text" />
-            <input 
-              type="text" 
-              placeholder="Search destinations, activities..." 
-              className="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-surface border border-border/80 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none text-primary-text placeholder:text-secondary-text/60 transition-all shadow-sm text-sm"
-            />
-          </div>
-          <div className="flex gap-2.5 overflow-x-auto scrollbar-hide w-full md:w-auto pb-1 md:pb-0">
-            <Button variant="outline" className="rounded-2xl bg-surface border-border/80 hover:bg-gray-50 text-secondary-text hover:text-primary-text shadow-sm flex-shrink-0 px-4 py-3 h-auto text-sm font-medium">
-              <Filter className="w-4 h-4 mr-2" />
-              Group by
-            </Button>
-            <Button variant="outline" className="rounded-2xl bg-surface border-border/80 hover:bg-gray-50 text-secondary-text hover:text-primary-text shadow-sm flex-shrink-0 px-4 py-3 h-auto text-sm font-medium">
-              <Filter className="w-4 h-4 mr-2" />
-              Filter
-            </Button>
-            <Button variant="outline" className="rounded-2xl bg-surface border-border/80 hover:bg-gray-50 text-secondary-text hover:text-primary-text shadow-sm flex-shrink-0 px-4 py-3 h-auto text-sm font-medium">
-              <ListOrdered className="w-4 h-4 mr-2" />
-              Sort by...
-            </Button>
           </div>
         </div>
 
