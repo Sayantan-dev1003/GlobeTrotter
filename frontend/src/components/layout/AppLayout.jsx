@@ -78,7 +78,7 @@ export default function AppLayout({ children, title = 'Dashboard', subtitle }) {
         </nav>
 
         <div className="mt-auto p-3 border-t border-border">
-          <NavItem icon={<Settings />} label="Settings" isExpanded={isSidebarExpanded} />
+          <NavItem icon={<Settings />} label="Settings" isExpanded={isSidebarExpanded} active={currentPath === '/settings'} onClick={() => navigate('/settings')} />
         </div>
       </aside>
 

@@ -62,6 +62,7 @@ export default function ViewItinerary() {
     budgetCurrency: 'EUR'
   });
 
+  const [viewMode, setViewMode] = useState('list');
   const [stops, setStops] = useState([]);
   const [availableCities, setAvailableCities] = useState([]);
   const [cityActivities, setCityActivities] = useState([]);
@@ -204,9 +205,26 @@ export default function ViewItinerary() {
         setLoading(false);
       }
     };
-
     fetchData();
   }, [id]);
+
+  /* ── helpers ── */
+  const formatDate = (dateStr) => {
+    if (!dateStr) return '';
+    return new Date(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  };
+
+  const formatTime = (timeStr) => {
+    if (!timeStr) return '';
+    const [h, m] = timeStr.split(':');
+    const date = new Date();
+    date.setHours(+h, +m);
+    return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+  };
+
+  /* ── calculate total budget from stops/activities ── */
+  const totalBudget = stops.reduce((acc, stop) =>
+    acc + (stop.activities?.reduce((a, act) => a + (act.estimatedCost || 0), 0) || 0), 0) || 0;
 
   // Fetch activities dynamically from DB when opening Activity modal for a city
   const fetchActivitiesForCity = async (cityId) => {
