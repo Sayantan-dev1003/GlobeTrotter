@@ -90,6 +90,7 @@ const openApiSpec = {
   paths: {
     "/health": {
       get: {
+        security: [],
         tags: ["Health"],
         summary: "Check API and Database Health",
         responses: {
@@ -99,6 +100,7 @@ const openApiSpec = {
     },
     "/auth/signup": {
       post: {
+        security: [],
         tags: ["Auth"],
         summary: "Register new user account",
         requestBody: {
@@ -130,6 +132,7 @@ const openApiSpec = {
     },
     "/auth/login": {
       post: {
+        security: [],
         tags: ["Auth"],
         summary: "User Login",
         requestBody: {
@@ -164,6 +167,7 @@ const openApiSpec = {
     },
     "/auth/forgot-password": {
       post: {
+        security: [],
         tags: ["Auth"],
         summary: "Request Password Reset Email",
         requestBody: {
@@ -187,6 +191,7 @@ const openApiSpec = {
     },
     "/auth/reset-password": {
       post: {
+        security: [],
         tags: ["Auth"],
         summary: "Reset Password using Token",
         requestBody: {
@@ -284,6 +289,7 @@ const openApiSpec = {
     },
     "/cities/search": {
       get: {
+        security: [],
         tags: ["Cities"],
         summary: "Search & filter cities master data",
         parameters: [
@@ -303,6 +309,7 @@ const openApiSpec = {
     },
     "/cities/{cityId}": {
       get: {
+        security: [],
         tags: ["Cities"],
         summary: "Get single city by ID",
         parameters: [{ name: "cityId", in: "path", required: true, schema: { type: "string" } }],
@@ -314,6 +321,7 @@ const openApiSpec = {
     },
     "/activities/search": {
       get: {
+        security: [],
         tags: ["Activities"],
         summary: "Search & filter activities master data",
         parameters: [
@@ -335,6 +343,7 @@ const openApiSpec = {
     },
     "/activities/{activityId}": {
       get: {
+        security: [],
         tags: ["Activities"],
         summary: "Get single activity by ID",
         parameters: [{ name: "activityId", in: "path", required: true, schema: { type: "string" } }],
@@ -746,6 +755,7 @@ const openApiSpec = {
     },
     "/public/itineraries/{shareToken}": {
       get: {
+        security: [],
         tags: ["Public"],
         summary: "Read-only view of a shared itinerary (No Auth Required)",
         parameters: [{ name: "shareToken", in: "path", required: true, schema: { type: "string" } }],

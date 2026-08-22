@@ -9,7 +9,7 @@ const signupSchema = z.object({
   email: z.string().email("Invalid email address"),
   password: z
     .string()
-    .min(8, "Password must be at least 8 characters")
+    .min(6, "Password must be at least 6 characters")
     .max(128),
   phone_number: z.string().max(20).optional(),
   city: z.string().max(100).optional(),
@@ -30,7 +30,7 @@ const resetPasswordSchema = z.object({
   token: z.string().min(1, "Token is required"),
   newPassword: z
     .string()
-    .min(8, "Password must be at least 8 characters")
+    .min(6, "Password must be at least 6 characters")
     .max(128),
 });
 
