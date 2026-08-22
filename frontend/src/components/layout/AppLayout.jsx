@@ -87,7 +87,13 @@ export default function AppLayout({ children, title = 'Dashboard', subtitle }) {
             isExpanded={isSidebarExpanded} 
             onClick={() => navigate('/public-itineraries')}
           />
-          <NavItem icon={<Wallet />} label="Budget" isExpanded={isSidebarExpanded} />
+          <NavItem 
+            icon={<Wallet />} 
+            label="Budget" 
+            active={currentPath === '/budget'} 
+            isExpanded={isSidebarExpanded} 
+            onClick={() => navigate('/budget')}
+          />
         </nav>
 
         <div className="mt-auto p-3 border-t border-border">
