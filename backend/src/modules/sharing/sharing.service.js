@@ -11,22 +11,39 @@ const env = require("../../config/env");
 const createShare = async (tripId, userId, { expiresAt } = {}) => {
   await getOwnedTrip(tripId, userId);
 
-  const share_token = nanoid(32);
-
-  const share = await prisma.tripShare.create({
-    data: {
-      trip_id: tripId,
-      share_token,
-      is_active: true,
-      created_by: userId,
-      expires_at: expiresAt ? new Date(expiresAt) : null,
-    },
+  let share = await prisma.tripShare.findFirst({
+    where: { trip_id: tripId, created_by: userId, is_active: true },
   });
+
+  if (!share) {
+    // Check if there is an inactive share we can reactivate
+    const inactiveShare = await prisma.tripShare.findFirst({
+      where: { trip_id: tripId, created_by: userId },
+    });
+
+    if (inactiveShare) {
+      share = await prisma.tripShare.update({
+        where: { id: inactiveShare.id },
+        data: { is_active: true, expires_at: expiresAt ? new Date(expiresAt) : null },
+      });
+    } else {
+      const share_token = nanoid(32);
+      share = await prisma.tripShare.create({
+        data: {
+          trip_id: tripId,
+          share_token,
+          is_active: true,
+          created_by: userId,
+          expires_at: expiresAt ? new Date(expiresAt) : null,
+        },
+      });
+    }
+  }
 
   return {
     shareId: share.id,
     shareToken: share.share_token,
-    publicUrl: `${env.APP_URL}/share/${share.share_token}`,
+    publicUrl: `${env.APP_URL || ''}/share/${share.share_token}`,
     isActive: share.is_active,
     expiresAt: share.expires_at,
   };

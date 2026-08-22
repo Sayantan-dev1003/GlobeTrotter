@@ -25,7 +25,11 @@ import {
   Check,
   TrendingUp,
   ChevronUp,
-  ChevronDown
+  ChevronDown,
+  Share2,
+  Globe,
+  CheckCircle2,
+  Copy
 } from 'lucide-react';
 
 const COUNTRY_CURRENCY_MAP = {
@@ -108,6 +112,46 @@ export default function ViewItinerary() {
 
   // Collapse State for Stops
   const [collapsedStops, setCollapsedStops] = useState({});
+
+  // Public Sharing State
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+  const [shareData, setShareData] = useState(null);
+  const [isSharing, setIsSharing] = useState(false);
+  const [copiedShareLink, setCopiedShareLink] = useState(false);
+
+  const handleShareTrip = async () => {
+    setIsSharing(true);
+    try {
+      const res = await fetch(`/api/v1/trips/${id}/share`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include'
+      });
+      const data = await res.json();
+      if (res.ok && data.data) {
+        const fullUrl = `${window.location.origin}/share/${data.data.shareToken}`;
+        setShareData({
+          ...data.data,
+          fullUrl
+        });
+        setIsShareModalOpen(true);
+      } else {
+        alert(data.error?.message || 'Failed to share itinerary to public.');
+      }
+    } catch (err) {
+      console.error('Error sharing itinerary:', err);
+      alert('Error sharing itinerary to public.');
+    } finally {
+      setIsSharing(false);
+    }
+  };
+
+  const handleCopyShareUrl = () => {
+    if (!shareData?.fullUrl) return;
+    navigator.clipboard.writeText(shareData.fullUrl);
+    setCopiedShareLink(true);
+    setTimeout(() => setCopiedShareLink(false), 2000);
+  };
 
   const toggleStopCollapse = (stopId) => {
     setCollapsedStops(prev => ({
@@ -643,7 +687,15 @@ export default function ViewItinerary() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button 
+              onClick={handleShareTrip}
+              disabled={isSharing}
+              className="rounded-2xl px-5 py-3.5 h-auto text-sm font-semibold shadow-soft flex items-center gap-2 bg-gradient-to-r from-primary to-secondary hover:opacity-95 text-white"
+            >
+              <Share2 className="w-4 h-4" />
+              {isSharing ? 'Publishing...' : 'Share to Public Itinerary'}
+            </Button>
             <Button 
               variant="outline"
               onClick={openEditTripModal}
@@ -1481,6 +1533,79 @@ export default function ViewItinerary() {
               </Button>
               <Button className="rounded-xl text-xs px-5 shadow-soft" onClick={handleSaveTrip} disabled={!editTripForm.name.trim() || !editTripForm.startDate || !editTripForm.endDate}>
                 Save Changes
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Share Itinerary to Public Modal */}
+      {isShareModalOpen && shareData && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-surface rounded-3xl max-w-md w-full p-6 shadow-2xl border border-border/80 animate-in fade-in zoom-in duration-200">
+            <div className="flex items-center justify-between mb-4">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center">
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
+              <button 
+                onClick={() => setIsShareModalOpen(false)}
+                className="w-8 h-8 rounded-full border border-border flex items-center justify-center text-secondary-text hover:text-primary transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <h3 className="text-xl font-bold text-primary-text mb-1">Itinerary Published to Public!</h3>
+            <p className="text-secondary-text text-sm mb-6 leading-relaxed">
+              Your itinerary for <strong className="text-primary-text">{trip.name}</strong> is now live in <strong>Public Itineraries</strong>. Anyone with this link can view and copy it.
+            </p>
+
+            <div className="space-y-3 mb-6">
+              <label className="text-xs font-bold text-secondary-text uppercase tracking-wider">Public Share Link</label>
+              <div className="flex items-center gap-2 bg-background p-2 rounded-2xl border border-border/80">
+                <input 
+                  type="text" 
+                  readOnly 
+                  value={shareData.fullUrl}
+                  className="flex-1 bg-transparent px-2 text-xs font-mono text-primary-text outline-none truncate"
+                />
+                <Button 
+                  size="sm" 
+                  onClick={handleCopyShareUrl}
+                  className={`rounded-xl px-4 py-2 text-xs font-semibold flex-shrink-0 transition-colors ${
+                    copiedShareLink ? 'bg-emerald-600 text-white' : 'shadow-soft'
+                  }`}
+                >
+                  {copiedShareLink ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 mr-1" /> Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5 mr-1" /> Copy Link
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3 pt-2">
+              <Button 
+                variant="outline" 
+                className="flex-1 rounded-2xl py-3 text-xs font-semibold"
+                onClick={() => {
+                  setIsShareModalOpen(false);
+                  navigate('/public-itineraries');
+                }}
+              >
+                <Globe className="w-4 h-4 mr-1.5" />
+                View Public Itineraries
+              </Button>
+              <Button 
+                className="flex-1 rounded-2xl py-3 text-xs font-semibold shadow-soft"
+                onClick={() => setIsShareModalOpen(false)}
+              >
+                Done
               </Button>
             </div>
           </div>
