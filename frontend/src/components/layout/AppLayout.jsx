@@ -9,7 +9,9 @@ import {
   Wallet, 
   Heart, 
   Settings,
-  LogOut
+  LogOut,
+  Share2,
+  Globe
 } from 'lucide-react';
 import { Button } from '../ui/Button';
 
@@ -72,7 +74,20 @@ export default function AppLayout({ children, title = 'Dashboard', subtitle }) {
             onClick={() => navigate('/trips')}
           />
           <NavItem icon={<Compass />} label="Discover" isExpanded={isSidebarExpanded} />
-          <NavItem icon={<Calendar />} label="Calendar" isExpanded={isSidebarExpanded} />
+          <NavItem 
+            icon={<Share2 />} 
+            label="Your Itineraries" 
+            active={currentPath.startsWith('/shared-itineraries')} 
+            isExpanded={isSidebarExpanded} 
+            onClick={() => navigate('/shared-itineraries')}
+          />
+          <NavItem 
+            icon={<Globe />} 
+            label="Public Itineraries" 
+            active={currentPath.startsWith('/public-itineraries')} 
+            isExpanded={isSidebarExpanded} 
+            onClick={() => navigate('/public-itineraries')}
+          />
           <NavItem icon={<Wallet />} label="Budget" isExpanded={isSidebarExpanded} />
           <NavItem icon={<Heart />} label="Saved" isExpanded={isSidebarExpanded} />
         </nav>
@@ -130,7 +145,7 @@ export default function AppLayout({ children, title = 'Dashboard', subtitle }) {
         <MobileNavItem icon={<LayoutDashboard />} active={currentPath === '/dashboard'} onClick={() => navigate('/dashboard')} />
         <MobileNavItem icon={<PlaneTakeoff />} active={currentPath.startsWith('/trips')} onClick={() => navigate('/trips')} />
         <MobileNavItem icon={<Compass />} />
-        <MobileNavItem icon={<Calendar />} />
+        <MobileNavItem icon={<Globe />} active={currentPath.startsWith('/public-itineraries')} onClick={() => navigate('/public-itineraries')} />
       </nav>
     </div>
   );

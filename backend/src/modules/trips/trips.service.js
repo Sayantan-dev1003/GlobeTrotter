@@ -163,4 +163,146 @@ const deleteTrip = async (tripId, userId) => {
   });
 };
 
-module.exports = { createTrip, listTrips, getTrip, updateTrip, deleteTrip, getOwnedTrip };
+// ─── Shared Trips ─────────────────────────────────────────────────────────────
+
+const getMySharedTrips = async (userId, pagination = { limit: 10, offset: 0 }) => {
+  const shares = await prisma.tripShare.findMany({
+    where: { created_by: userId, is_active: true },
+    include: { trip: true },
+    skip: pagination.offset,
+    take: pagination.limit,
+    orderBy: { created_at: "desc" },
+  });
+
+  const total = await prisma.tripShare.count({
+    where: { created_by: userId, is_active: true },
+  });
+
+  const formattedTrips = shares.map(share => {
+    const t = share.trip;
+    return {
+      id: t.id,
+      name: t.name,
+      description: t.description,
+      startDate: t.start_date,
+      endDate: t.end_date,
+      coverPhotoUrl: t.cover_photo_url,
+      budgetLimit: t.budget_limit,
+      budgetCurrency: t.budget_currency,
+      shareToken: share.share_token,
+      isShared: true
+    };
+  });
+
+  return { trips: formattedTrips, total };
+};
+
+const getPublicSharedTrips = async (pagination = { limit: 10, offset: 0 }) => {
+  const shares = await prisma.tripShare.findMany({
+    where: { is_active: true },
+    include: { trip: true },
+    skip: pagination.offset,
+    take: pagination.limit,
+    orderBy: { created_at: "desc" },
+  });
+
+  const total = await prisma.tripShare.count({
+    where: { is_active: true },
+  });
+
+  const formattedTrips = shares.map(share => {
+    const t = share.trip;
+    return {
+      id: t.id,
+      name: t.name,
+      description: t.description,
+      startDate: t.start_date,
+      endDate: t.end_date,
+      coverPhotoUrl: t.cover_photo_url,
+      budgetLimit: t.budget_limit,
+      budgetCurrency: t.budget_currency,
+      shareToken: share.share_token,
+      isShared: true
+    };
+  });
+
+  return { trips: formattedTrips, total };
+};
+
+// ─── Clone Trip ───────────────────────────────────────────────────────────────
+
+const cloneTrip = async (tripId, userId, newStartDateStr) => {
+  const trip = await prisma.trip.findFirst({
+    where: { id: tripId, deleted_at: null },
+    include: {
+      stops: {
+        include: { trip_activities: true }
+      }
+    }
+  });
+
+  if (!trip) throw new AppError("Original trip not found.", 404, "TRIP_NOT_FOUND");
+
+  const originalStart = new Date(trip.start_date);
+  const newStart = new Date(newStartDateStr);
+  
+  const diffTime = newStart.getTime() - originalStart.getTime();
+  const diffDays = Math.round(diffTime / (1000 * 3600 * 24));
+
+  const addDays = (date, days) => {
+    if (!date) return null;
+    const d = new Date(date);
+    d.setDate(d.getDate() + days);
+    return d;
+  };
+
+  const newEnd = addDays(trip.end_date, diffDays);
+
+  const cloned = await prisma.$transaction(async (tx) => {
+    const newTrip = await tx.trip.create({
+      data: {
+        user_id: userId,
+        name: `Copy of ${trip.name}`,
+        description: trip.description,
+        start_date: newStart,
+        end_date: newEnd,
+        cover_photo_url: trip.cover_photo_url,
+        budget_limit: trip.budget_limit,
+        budget_currency: trip.budget_currency,
+      }
+    });
+
+    for (const stop of trip.stops) {
+      const newStop = await tx.tripStop.create({
+        data: {
+          trip_id: newTrip.id,
+          city_id: stop.city_id,
+          stop_order: stop.stop_order,
+          start_date: addDays(stop.start_date, diffDays),
+          end_date: addDays(stop.end_date, diffDays),
+          notes: stop.notes
+        }
+      });
+
+      if (stop.trip_activities && stop.trip_activities.length > 0) {
+        const activitiesData = stop.trip_activities.map(act => ({
+          stop_id: newStop.id,
+          activity_id: act.activity_id,
+          activity_date: addDays(act.activity_date, diffDays),
+          start_time: act.start_time,
+          end_time: act.end_time,
+          activity_order: act.activity_order,
+          estimated_cost: act.estimated_cost,
+          currency_code: act.currency_code,
+          notes: act.notes
+        }));
+        await tx.tripActivity.createMany({ data: activitiesData });
+      }
+    }
+    return newTrip;
+  });
+
+  return { id: cloned.id, name: cloned.name };
+};
+
+module.exports = { createTrip, listTrips, getTrip, updateTrip, deleteTrip, getOwnedTrip, getMySharedTrips, getPublicSharedTrips, cloneTrip };

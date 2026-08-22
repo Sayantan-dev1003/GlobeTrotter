@@ -50,4 +50,33 @@ const deleteTrip = async (req, res, next) => {
   }
 };
 
-module.exports = { createTrip, listTrips, getTrip, updateTrip, deleteTrip };
+const getMySharedTrips = async (req, res, next) => {
+  try {
+    const pagination = parsePagination(req.query);
+    const { trips, total } = await tripsService.getMySharedTrips(req.user.id, pagination);
+    return sendSuccess(res, trips, 200, buildMeta(pagination.page, pagination.limit, total));
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getPublicSharedTrips = async (req, res, next) => {
+  try {
+    const pagination = parsePagination(req.query);
+    const { trips, total } = await tripsService.getPublicSharedTrips(pagination);
+    return sendSuccess(res, trips, 200, buildMeta(pagination.page, pagination.limit, total));
+  } catch (err) {
+    next(err);
+  }
+};
+
+const cloneTrip = async (req, res, next) => {
+  try {
+    const trip = await tripsService.cloneTrip(req.params.tripId, req.user.id, req.body.newStartDate);
+    return sendSuccess(res, trip, 201);
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports = { createTrip, listTrips, getTrip, updateTrip, deleteTrip, getMySharedTrips, getPublicSharedTrips, cloneTrip };

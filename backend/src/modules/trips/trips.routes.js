@@ -15,8 +15,17 @@ router.post("/", validateCreateTrip, controller.createTrip);
 // GET /api/v1/trips
 router.get("/", controller.listTrips);
 
+// GET /api/v1/trips/shared/me
+router.get("/shared/me", controller.getMySharedTrips);
+
+// GET /api/v1/trips/shared/public
+router.get("/shared/public", controller.getPublicSharedTrips);
+
 // GET /api/v1/trips/:tripId
 router.get("/:tripId", controller.getTrip);
+
+// POST /api/v1/trips/:tripId/clone
+router.post("/:tripId/clone", controller.cloneTrip);
 
 // PATCH /api/v1/trips/:tripId
 router.patch("/:tripId", validateUpdateTrip, controller.updateTrip);

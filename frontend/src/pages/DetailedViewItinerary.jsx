@@ -25,7 +25,9 @@ import {
   Check,
   TrendingUp,
   ChevronUp,
-  ChevronDown
+  ChevronDown,
+  Copy,
+  Link2
 } from 'lucide-react';
 
 const COUNTRY_CURRENCY_MAP = {
@@ -51,7 +53,7 @@ const getCurrencyForCity = (city) => {
   return 'EUR';
 };
 
-export default function DetailedViewItinerary() {
+export default function DetailedViewItinerary({ isPublicMode = false }) {
   const { id } = useParams();
   const navigate = useNavigate();
 
@@ -104,9 +106,11 @@ export default function DetailedViewItinerary() {
   const [editTripModalOpen, setEditTripModalOpen] = useState(false);
   const [editTripForm, setEditTripForm] = useState({ name: '', description: '', startDate: '', endDate: '' });
   const [isDeletingTrip, setIsDeletingTrip] = useState(false);
-
-  // Collapse State for Stops
   const [collapsedStops, setCollapsedStops] = useState({});
+  const [isCloneModalOpen, setIsCloneModalOpen] = useState(false);
+  const [cloneStartDate, setCloneStartDate] = useState('');
+  const [isCloning, setIsCloning] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   const toggleStopCollapse = (stopId) => {
     setCollapsedStops(prev => ({
@@ -212,6 +216,11 @@ export default function DetailedViewItinerary() {
                   setSelectedDate(sDate);
                   setCurrentCalendarDate(new Date(sDate));
                 }
+              } else {
+                console.error('Failed to fetch trip details:', tripData.error?.message);
+                if (tripData.error?.code === 'FORBIDDEN' || tripData.error?.code === 'TRIP_NOT_FOUND') {
+                  navigate('/dashboard');
+                }
               }
             }
           } catch (err) {
@@ -240,6 +249,32 @@ export default function DetailedViewItinerary() {
     const date = new Date();
     date.setHours(+h, +m);
     return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+  };
+
+  const handleCopyLink = () => {
+    navigator.clipboard.writeText(window.location.href);
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2000);
+  };
+
+  const handleCloneSubmit = async () => {
+    setIsCloning(true);
+    try {
+      const res = await fetch(`/api/v1/trips/${id}/clone`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ startDate: cloneStartDate })
+      });
+      const data = await res.json();
+      if (res.ok && data.data?.id) {
+        navigate(`/trips/${data.data.id}`);
+      }
+    } catch (e) {
+      console.warn('Clone error:', e);
+    }
+    setIsCloning(false);
+    setIsCloneModalOpen(false);
   };
 
   /* ── calculate total budget from stops/activities ── */
@@ -630,6 +665,27 @@ export default function DetailedViewItinerary() {
             </div>
           </div>
 
+          {/* Public Mode Actions */}
+          {isPublicMode && (
+            <div className="flex flex-col sm:flex-row items-center gap-3">
+              <Button 
+                variant="outline"
+                className={`rounded-2xl px-5 py-3 h-auto text-sm font-semibold transition-colors ${copiedLink ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 'hover:bg-primary/5 hover:border-primary/40'}`}
+                onClick={handleCopyLink}
+              >
+                {copiedLink ? <Check className="w-4 h-4 mr-2" /> : <Link2 className="w-4 h-4 mr-2" />}
+                {copiedLink ? 'Copied Public Link' : 'Copy Public Link'}
+              </Button>
+              <Button 
+                className="rounded-2xl px-6 py-3 h-auto text-sm font-semibold shadow-soft flex items-center gap-2"
+                onClick={() => setIsCloneModalOpen(true)}
+              >
+                <Copy className="w-4 h-4" />
+                Copy Itinerary Trip
+              </Button>
+            </div>
+          )}
+
           {/* Read-only mode: No top-level action buttons */}
         </div>
 
@@ -883,8 +939,6 @@ export default function DetailedViewItinerary() {
                     )}
                   </div>
                 ))}
-
-                {/* No Add Another City Button */}
 
               </div>
             )}
@@ -1174,6 +1228,64 @@ export default function DetailedViewItinerary() {
             </div>
           )}
 
+        </div>
+      )}
+
+      {/* --- CLONE MODAL --- */}
+      {isCloneModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-surface rounded-3xl border border-border shadow-2xl max-w-md w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            <div className="p-6 border-b border-border flex items-center justify-between bg-gray-50/50">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-primary text-white flex items-center justify-center shadow-sm">
+                  <Copy className="w-4 h-4" />
+                </div>
+                <h3 className="font-bold text-lg text-primary-text">Copy Itinerary</h3>
+              </div>
+              <button 
+                onClick={() => setIsCloneModalOpen(false)}
+                className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-secondary-text hover:bg-gray-200 hover:text-primary-text transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            
+            <div className="p-6 space-y-6">
+              <p className="text-sm text-secondary-text leading-relaxed">
+                Choose a new start date for this trip. We will automatically adjust all city and activity dates to match the new start date while keeping the same duration.
+              </p>
+              
+              <div className="space-y-1.5">
+                <label className="text-sm font-semibold text-primary-text flex items-center gap-2">
+                  <CalendarIcon className="w-4 h-4 text-primary" />
+                  New Start Date
+                </label>
+                <input 
+                  type="date"
+                  className="w-full px-4 py-3 rounded-2xl bg-surface border border-border/80 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none text-primary-text transition-all text-sm"
+                  value={cloneStartDate}
+                  onChange={(e) => setCloneStartDate(e.target.value)}
+                />
+              </div>
+
+              <div className="flex gap-3 pt-4">
+                <Button 
+                  variant="outline" 
+                  className="flex-1 rounded-2xl h-12"
+                  onClick={() => setIsCloneModalOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  className="flex-1 rounded-2xl h-12"
+                  onClick={handleCloneSubmit}
+                  disabled={!cloneStartDate || isCloning}
+                >
+                  {isCloning ? 'Copying...' : 'Copy Trip'}
+                </Button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

@@ -9,6 +9,8 @@ import CreateTrip from './pages/CreateTrip';
 import DetailedViewItinerary from './pages/DetailedViewItinerary';
 import ViewItinerary from './pages/ViewItinerary';
 import Settings from './pages/Settings';
+import YourItineraries from './pages/YourItineraries';
+import PublicItineraries from './pages/PublicItineraries';
 
 function App() {
   const { checkAuth, isCheckingAuth } = useAuthStore();
@@ -40,6 +42,9 @@ function App() {
         <Route path="/trips/create" element={<CreateTrip />} />
         <Route path="/trips/:id/build" element={<DetailedViewItinerary />} />
         <Route path="/trips/:id" element={<ViewItinerary />} />
+        <Route path="/shared-itineraries" element={<YourItineraries />} />
+        <Route path="/public-itineraries" element={<PublicItineraries />} />
+        <Route path="/public/trips/:id" element={<DetailedViewItinerary isPublicMode={true} />} />
         <Route path="/settings" element={<Settings />} />
       </Routes>
     </Router>
