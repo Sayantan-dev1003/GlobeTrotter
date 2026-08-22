@@ -1,4 +1,4 @@
-# 🌍 GlobeTrotter — Next-Gen AI-Ready Travel Planning & Expense Management Platform
+# 🌍 GlobeTrotter — Travel Planning & Expense Management Platform
 
 <div align="center">
 
