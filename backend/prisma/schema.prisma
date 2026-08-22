@@ -115,6 +115,7 @@ model Activity {
   city_id          String
   name             String   @db.VarChar(200)
   type             String   @db.VarChar(80)
+  category         ExpenseCategory? @default(ACTIVITY)
   description      String?  @db.Text
   image_url        String?  @db.Text
   estimated_cost   Decimal? @db.Decimal(12, 2)
@@ -204,6 +205,7 @@ model TripActivity {
   start_time     String?  @db.VarChar(8)   // Stored as "HH:MM:SS" string (TIME type workaround)
   end_time       String?  @db.VarChar(8)
   activity_order Int
+  category       ExpenseCategory? @default(ACTIVITY)
   estimated_cost Decimal? @db.Decimal(12, 2)
   currency_code  String?  @db.Char(3)
   notes          String?  @db.Text

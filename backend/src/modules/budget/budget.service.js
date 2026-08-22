@@ -5,9 +5,22 @@ const { getOwnedTrip } = require("../trips/trips.service");
 
 // ─── Get Trip Budget ──────────────────────────────────────────────────────────
 
+// ─── Get Trip Budget ──────────────────────────────────────────────────────────
+
+const normalizeCategory = (cat) => {
+  if (!cat) return "activities";
+  const c = String(cat).toUpperCase();
+  if (c === "TRANSPORT" || c.includes("FLIGHT") || c.includes("TRAIN") || c.includes("BUS") || c.includes("TAXI")) return "transport";
+  if (c === "STAY" || c.includes("HOTEL") || c.includes("HOSTEL") || c.includes("ACCOMMODATION")) return "stay";
+  if (c === "MEAL" || c.includes("FOOD") || c.includes("DINING") || c.includes("RESTAURANT") || c.includes("DRINK")) return "meals";
+  if (c === "ACTIVITY" || c.includes("TOUR") || c.includes("SIGHT") || c.includes("MUSEUM") || c.includes("TICKET")) return "activities";
+  return "other";
+};
+
 const getTripBudget = async (tripId, userId) => {
   const trip = await getOwnedTrip(tripId, userId);
 
+  // 1. Fetch any direct expense records
   const expenses = await prisma.expense.findMany({
     where: { trip_id: tripId },
     select: {
@@ -15,6 +28,32 @@ const getTripBudget = async (tripId, userId) => {
       currency_code: true,
       category: true,
       expense_date: true,
+    },
+  });
+
+  // 2. Fetch all stops and their scheduled trip activities
+  const stops = await prisma.tripStop.findMany({
+    where: { trip_id: tripId },
+    orderBy: { stop_order: "asc" },
+    include: {
+      city: {
+        select: {
+          id: true,
+          name: true,
+          country_name: true,
+        },
+      },
+      trip_activities: {
+        include: {
+          activity: {
+            select: {
+              id: true,
+              name: true,
+              type: true,
+            },
+          },
+        },
+      },
     },
   });
 
@@ -28,26 +67,37 @@ const getTripBudget = async (tripId, userId) => {
   };
 
   let totalEstimatedCost = 0;
+  const dailyMap = new Map();
 
+  // Process expense records
   for (const exp of expenses) {
-    const amount = Number(exp.amount);
+    const amount = Number(exp.amount) || 0;
     totalEstimatedCost += amount;
+    const catKey = normalizeCategory(exp.category);
+    categoryBreakdown[catKey] += amount;
 
-    switch (exp.category) {
-      case "TRANSPORT":
-        categoryBreakdown.transport += amount;
-        break;
-      case "STAY":
-        categoryBreakdown.stay += amount;
-        break;
-      case "ACTIVITY":
-        categoryBreakdown.activities += amount;
-        break;
-      case "MEAL":
-        categoryBreakdown.meals += amount;
-        break;
-      default:
-        categoryBreakdown.other += amount;
+    if (exp.expense_date) {
+      const dateKey = exp.expense_date.toISOString().split("T")[0];
+      dailyMap.set(dateKey, (dailyMap.get(dateKey) || 0) + amount);
+    }
+  }
+
+  // Process trip activities
+  let totalActivitiesCount = 0;
+  for (const stop of stops) {
+    for (const ta of stop.trip_activities) {
+      totalActivitiesCount++;
+      const cost = Number(ta.estimated_cost) || 0;
+      if (cost > 0) {
+        totalEstimatedCost += cost;
+        const catKey = normalizeCategory(ta.category || ta.activity?.category || ta.activity?.type);
+        categoryBreakdown[catKey] += cost;
+
+        if (ta.activity_date) {
+          const dateKey = ta.activity_date.toISOString().split("T")[0];
+          dailyMap.set(dateKey, (dailyMap.get(dateKey) || 0) + cost);
+        }
+      }
     }
   }
 
@@ -56,38 +106,43 @@ const getTripBudget = async (tripId, userId) => {
   const endDate = new Date(trip.end_date);
   const tripDays = Math.max(
     1,
-    Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24)) + 1
+    Math.round((endDate - startDate) / (1000 * 60 * 60 * 24)) + 1
   );
   const averageCostPerDay = totalEstimatedCost / tripDays;
-
-  // Daily breakdown
-  const dailyMap = new Map();
-  for (const exp of expenses) {
-    if (!exp.expense_date) continue;
-    const dateKey = exp.expense_date.toISOString().split("T")[0];
-    if (!dailyMap.has(dateKey)) {
-      dailyMap.set(dateKey, 0);
-    }
-    dailyMap.set(dateKey, dailyMap.get(dateKey) + Number(exp.amount));
-  }
-
   const dailyBudgetLimit = trip.budget_limit ? Number(trip.budget_limit) / tripDays : null;
 
-  const dailyBreakdown = Array.from(dailyMap.entries())
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, estimatedCost]) => ({
+  // Build full daily timeline (including all trip days)
+  const allDates = [];
+  const curDate = new Date(startDate);
+  while (curDate <= endDate) {
+    allDates.push(curDate.toISOString().split("T")[0]);
+    curDate.setDate(curDate.getDate() + 1);
+  }
+  for (const k of dailyMap.keys()) {
+    if (!allDates.includes(k)) allDates.push(k);
+  }
+  allDates.sort();
+
+  const dailyBreakdown = allDates.map((date) => {
+    const cost = parseFloat((dailyMap.get(date) || 0).toFixed(2));
+    return {
       date,
-      estimatedCost: parseFloat(estimatedCost.toFixed(2)),
+      estimatedCost: cost,
       budgetLimit: dailyBudgetLimit ? parseFloat(dailyBudgetLimit.toFixed(2)) : null,
-      overBudget: dailyBudgetLimit ? estimatedCost > dailyBudgetLimit : false,
-    }));
+      overBudget: dailyBudgetLimit ? cost > dailyBudgetLimit : false,
+    };
+  });
 
   return {
     tripId,
-    currencyCode: trip.budget_currency || "USD",
+    tripName: trip.name,
+    currencyCode: trip.budget_currency || "EUR",
     budgetLimit: trip.budget_limit ? Number(trip.budget_limit) : null,
     totalEstimatedCost: parseFloat(totalEstimatedCost.toFixed(2)),
     averageCostPerDay: parseFloat(averageCostPerDay.toFixed(2)),
+    tripDays,
+    totalActivitiesCount,
+    stopsCount: stops.length,
     categoryBreakdown: Object.fromEntries(
       Object.entries(categoryBreakdown).map(([k, v]) => [k, parseFloat(v.toFixed(2))])
     ),

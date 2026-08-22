@@ -13,7 +13,9 @@ const dateString = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be in YYYY-MM-DD format");
 
 const addTripActivitySchema = z.object({
-  activityId: z.string().uuid("Invalid activity ID"),
+  activityId: z.string().uuid("Invalid activity ID").optional(),
+  name: z.string().min(1).optional(),
+  category: z.enum(["TRANSPORT", "STAY", "ACTIVITY", "MEAL", "OTHER"]).optional(),
   activityDate: dateString,
   startTime: timeString,
   endTime: timeString,
@@ -24,6 +26,7 @@ const addTripActivitySchema = z.object({
 });
 
 const updateTripActivitySchema = z.object({
+  category: z.enum(["TRANSPORT", "STAY", "ACTIVITY", "MEAL", "OTHER"]).optional(),
   activityDate: dateString.optional(),
   startTime: timeString,
   endTime: timeString,

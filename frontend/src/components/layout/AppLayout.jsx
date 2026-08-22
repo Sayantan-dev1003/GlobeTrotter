@@ -31,34 +31,36 @@ export default function AppLayout({ children, title = 'Dashboard', subtitle }) {
   return (
     <div className="min-h-screen bg-background relative overflow-hidden">
       
-      {/* Backdrop for Expanded Sidebar */}
-      {isSidebarExpanded && (
-        <div 
-          className="fixed inset-0 bg-black/20 backdrop-blur-sm z-40 transition-opacity duration-300 lg:block hidden"
-          onClick={() => setIsSidebarExpanded(false)}
-        />
-      )}
-
-      {/* Desktop Sidebar (Collapsible & Overlay) */}
+      {/* Desktop Sidebar (Collapsible & Smooth Hover) */}
       <aside 
-        className={`hidden lg:flex flex-col fixed top-0 left-0 h-screen bg-surface border-r border-border z-50 transition-all duration-300 ease-in-out shadow-xl ${
-          isSidebarExpanded ? 'w-64' : 'w-20'
+        className={`hidden lg:flex flex-col fixed top-0 left-0 h-screen bg-surface border-r border-border z-50 transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] shadow-lg overflow-hidden ${
+          isSidebarExpanded ? 'w-64 shadow-2xl' : 'w-20'
         }`}
         onMouseEnter={() => setIsSidebarExpanded(true)}
         onMouseLeave={() => setIsSidebarExpanded(false)}
       >
-        <div className={`flex items-center gap-3 px-4 py-6 mb-4 cursor-pointer ${isSidebarExpanded ? 'justify-start' : 'justify-center'}`} onClick={() => navigate('/dashboard')}>
-          <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center flex-shrink-0">
+        {/* Logo Section */}
+        <div 
+          className="flex items-center h-20 px-4 cursor-pointer flex-shrink-0"
+          onClick={() => navigate('/dashboard')}
+        >
+          <div className="w-11 h-11 rounded-2xl bg-primary flex items-center justify-center flex-shrink-0 shadow-soft">
             <PlaneTakeoff className="w-5 h-5 text-white" />
           </div>
-          {isSidebarExpanded && (
-            <span className="text-xl font-bold text-primary-text whitespace-nowrap overflow-hidden transition-all duration-300">
+          <div className={`ml-3.5 flex flex-col transition-all duration-300 ease-out ${
+            isSidebarExpanded ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-3 pointer-events-none'
+          }`}>
+            <span className="text-lg font-black tracking-tight text-primary-text whitespace-nowrap">
               GlobeTrotter
             </span>
-          )}
+            <span className="text-[10px] font-semibold text-secondary-text tracking-wider uppercase whitespace-nowrap">
+              Travel Planner
+            </span>
+          </div>
         </div>
 
-        <nav className="flex-1 space-y-2 px-3">
+        {/* Navigation Items */}
+        <nav className="flex-1 space-y-1.5 px-3 py-2 overflow-y-auto overflow-x-hidden">
           <NavItem 
             icon={<LayoutDashboard />} 
             label="Dashboard" 
@@ -96,8 +98,15 @@ export default function AppLayout({ children, title = 'Dashboard', subtitle }) {
           />
         </nav>
 
-        <div className="mt-auto p-3 border-t border-border">
-          <NavItem icon={<Settings />} label="Settings" isExpanded={isSidebarExpanded} active={currentPath === '/settings'} onClick={() => navigate('/settings')} />
+        {/* Settings / Footer */}
+        <div className="p-3 border-t border-border/80 flex-shrink-0">
+          <NavItem 
+            icon={<Settings />} 
+            label="Settings" 
+            isExpanded={isSidebarExpanded} 
+            active={currentPath === '/settings'} 
+            onClick={() => navigate('/settings')} 
+          />
         </div>
       </aside>
 
@@ -158,17 +167,23 @@ function NavItem({ icon, label, active, isExpanded, onClick }) {
   return (
     <div 
       onClick={onClick}
-      className={`group flex items-center rounded-2xl cursor-pointer font-medium transition-all duration-200 ${
+      className={`group flex items-center h-12 rounded-2xl cursor-pointer font-medium transition-colors duration-200 overflow-hidden ${
         active 
-          ? 'bg-primary/10 text-primary' 
-          : 'text-secondary-text hover:bg-gray-50 hover:text-primary-text'
-      } ${isExpanded ? 'px-4 py-3 gap-3' : 'px-0 py-3 justify-center'}`}
+          ? 'bg-primary/10 text-primary font-semibold' 
+          : 'text-secondary-text hover:bg-gray-100/70 hover:text-primary-text'
+      }`}
       title={!isExpanded ? label : undefined}
     >
-      <div className={`transition-transform duration-200 ${!isExpanded && 'group-hover:scale-110'}`}>
-        {React.cloneElement(icon, { className: 'w-6 h-6 flex-shrink-0' })}
+      <div className="w-14 flex items-center justify-center flex-shrink-0">
+        {React.cloneElement(icon, { 
+          className: `w-5 h-5 transition-transform duration-200 ${!isExpanded ? 'group-hover:scale-110' : ''} ${active ? 'text-primary' : 'text-secondary-text group-hover:text-primary-text'}` 
+        })}
       </div>
-      {isExpanded && <span className="whitespace-nowrap">{label}</span>}
+      <span className={`text-sm tracking-tight whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        isExpanded ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-3 pointer-events-none'
+      }`}>
+        {label}
+      </span>
     </div>
   );
 }

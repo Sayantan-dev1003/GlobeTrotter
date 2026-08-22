@@ -94,6 +94,7 @@ export default function ViewItinerary() {
   const [activityEndTime, setActivityEndTime] = useState('13:00');
   const [activityCost, setActivityCost] = useState('');
   const [activityCurrency, setActivityCurrency] = useState('EUR');
+  const [activityCategory, setActivityCategory] = useState('ACTIVITY');
   const [activityNotes, setActivityNotes] = useState('');
 
   // Interactive Calendar State
@@ -180,7 +181,8 @@ export default function ViewItinerary() {
                     id: a.id,
                     order: a.order || aIdx + 1,
                     name: a.activity?.name || a.name || 'Activity',
-                    activityDate: a.activityDate ? a.activityDate.slice(0, 10) : '',
+                    activityDate: (a.activityDate || a.date) ? (a.activityDate || a.date).slice(0, 10) : '',
+                    category: a.category || a.type || 'ACTIVITY',
                     startTime: a.startTime || '10:00',
                     endTime: a.endTime || '12:00',
                     estimatedCost: a.estimatedCost ? Number(a.estimatedCost) : 0,
@@ -482,6 +484,7 @@ export default function ViewItinerary() {
     setActivityEndTime('13:00');
     setActivityCost('');
     setActivityCurrency(getCurrencyForCity(stop.city));
+    setActivityCategory('ACTIVITY');
     setActivityNotes('');
     setActivityModalOpen(true);
 
@@ -495,6 +498,14 @@ export default function ViewItinerary() {
     setActivityName(act.name);
     if (act.estimated_cost) setActivityCost(String(act.estimated_cost));
     if (act.currency_code) setActivityCurrency(act.currency_code);
+    if (act.category) setActivityCategory(act.category.toUpperCase());
+    else if (act.type) {
+      const t = act.type.toUpperCase();
+      if (t.includes('FOOD') || t.includes('MEAL') || t.includes('DINING')) setActivityCategory('MEAL');
+      else if (t.includes('TRANSPORT') || t.includes('TRAVEL')) setActivityCategory('TRANSPORT');
+      else if (t.includes('STAY') || t.includes('HOTEL')) setActivityCategory('STAY');
+      else setActivityCategory('ACTIVITY');
+    }
   };
 
   const handleSaveActivity = async () => {
@@ -508,6 +519,7 @@ export default function ViewItinerary() {
       const payload = {
         activityId: selectedActivityId || undefined,
         name: activityName.trim(),
+        category: activityCategory,
         activityDate: activityDate || targetStop.startDate,
         startTime: activityStartTime || '10:00',
         endTime: activityEndTime || '12:00',
@@ -535,6 +547,7 @@ export default function ViewItinerary() {
       id: newActId,
       order: nextActivityOrder,
       name: activityName.trim(),
+      category: activityCategory,
       activityDate: activityDate || targetStop.startDate,
       startTime: activityStartTime || '10:00',
       endTime: activityEndTime || '12:00',
@@ -1305,6 +1318,21 @@ export default function ViewItinerary() {
                   }}
                   className="w-full px-3.5 py-2.5 rounded-2xl bg-surface border border-border focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none text-xs text-primary-text font-medium"
                 />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-primary-text mb-1.5">Category *</label>
+                <select
+                  value={activityCategory}
+                  onChange={(e) => setActivityCategory(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-2xl bg-surface border border-border focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none text-xs text-primary-text font-medium cursor-pointer"
+                >
+                  <option value="ACTIVITY">🎯 Activity & Sightseeing</option>
+                  <option value="MEAL">🍽️ Food & Dining (Meals)</option>
+                  <option value="TRANSPORT">🚆 Transport & Travel</option>
+                  <option value="STAY">🏨 Stay & Accommodation</option>
+                  <option value="OTHER">🛍️ Shopping & Other</option>
+                </select>
               </div>
 
               <div className="grid grid-cols-3 gap-3">
