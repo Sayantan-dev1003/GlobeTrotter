@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import React, { useState, useEffect } from 'react';
 import AppLayout from '../components/layout/AppLayout';
 import { Button } from '../components/ui/Button';
@@ -248,3 +249,8 @@ export default function BuildItinerary() {
     </AppLayout>
   );
 }
+=======
+import ViewItinerary from './ViewItinerary';
+
+export default ViewItinerary;
+>>>>>>> d7ae9ff47d6a7e598d869fb9a0965262965bcd1c
