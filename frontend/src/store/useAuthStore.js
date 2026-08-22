@@ -5,6 +5,7 @@ export const useAuthStore = create((set) => ({
   isAuthenticated: false,
   isLoading: false,
   error: null,
+  setUser: (user) => set({ user, isAuthenticated: true }),
 
   login: async (email, password) => {
     set({ isLoading: true, error: null });
