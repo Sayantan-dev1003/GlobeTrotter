@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import AppLayout from '../components/layout/AppLayout';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
@@ -106,6 +106,21 @@ export default function Settings() {
   const [profileLoading, setProfileLoading] = useState(false);
   const [avatarPreview, setAvatarPreview] = useState(user?.profile_photo_url || null);
   const fileRef = useRef();
+
+  // Sync form fields once checkAuth resolves and user is available
+  useEffect(() => {
+    if (user) {
+      setProfile({
+        first_name: user.first_name || '',
+        last_name: user.last_name || '',
+        email: user.email || '',
+        phone_number: user.phone_number || '',
+        city: user.city || '',
+        country: user.country || '',
+      });
+      setAvatarPreview(user.profile_photo_url || null);
+    }
+  }, [user]);
 
   const handleAvatarChange = (e) => {
     const file = e.target.files[0];

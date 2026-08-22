@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import AppLayout from '../components/layout/AppLayout';
 import { Button } from '../components/ui/Button';
-import { useAuthStore } from '../store/useAuthStore';
-import { Search, Filter, ListOrdered, Calendar, Plus, Compass, ArrowRight, Clock } from 'lucide-react';
+import { Search, Filter, ListOrdered, Calendar, Plus, Compass, ArrowRight, Clock, MapPin } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 export default function MyTrips() {
@@ -19,10 +18,7 @@ export default function MyTrips() {
         const data = await res.json();
 
         if (res.ok && data.data) {
-          if (data.data.user) {
-            useAuthStore.getState().setUser(data.data.user);
-          }
-          setTrips(Array.isArray(data.data.trips) ? data.data.trips : []);
+          setTrips(Array.isArray(data.data) ? data.data : []);
         } else {
           console.error('Failed to fetch trips:', data.error?.message);
         }
@@ -131,6 +127,10 @@ export default function MyTrips() {
                 {/* Top Bar on Image */}
                 <div className="absolute top-4 left-4 right-4 flex items-center justify-between">
                   {getStatusBadge(statusType)}
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/40 backdrop-blur-md border border-white/20 text-xs font-bold text-white shadow-sm">
+                    <MapPin className="w-3 h-3 text-accent" />
+                    {trip.stopCount || 0} {(trip.stopCount) === 1 ? 'City' : 'Cities'}
+                  </div>
                 </div>
 
                 {/* Date Pill at bottom of image */}

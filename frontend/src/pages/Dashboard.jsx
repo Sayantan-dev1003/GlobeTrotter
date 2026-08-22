@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from '../components/ui/Button';
-import { useAuthStore } from '../store/useAuthStore';
 import { useNavigate } from 'react-router-dom';
 import AppLayout from '../components/layout/AppLayout';
 import { 
@@ -32,10 +31,6 @@ export default function Dashboard() {
         
         if (res.ok && data.data) {
           const dashboardData = data.data;
-          
-          if (dashboardData.user) {
-            useAuthStore.getState().setUser(dashboardData.user);
-          }
           
           setCities(dashboardData.topRegionalSelections || []);
           setActivities(dashboardData.topActivities || []);

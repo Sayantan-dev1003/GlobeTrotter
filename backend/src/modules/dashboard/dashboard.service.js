@@ -25,6 +25,8 @@ const getDashboard = async (userId) => {
         name: true,
         country_name: true,
         image_url: true,
+        cost_index: true,
+        popularity_score: true,
       },
     }),
 

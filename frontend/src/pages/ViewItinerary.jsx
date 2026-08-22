@@ -22,7 +22,10 @@ import {
   Search,
   AlertCircle,
   ArrowRight,
-  Check
+  Check,
+  TrendingUp,
+  ChevronUp,
+  ChevronDown
 } from 'lucide-react';
 
 const COUNTRY_CURRENCY_MAP = {
@@ -56,6 +59,7 @@ export default function ViewItinerary() {
   const [trip, setTrip] = useState({
     id: id || '',
     name: 'Loading Journey...',
+    description: '',
     startDate: '',
     endDate: '',
     budgetLimit: 0,
@@ -95,6 +99,21 @@ export default function ViewItinerary() {
   // Interactive Calendar State
   const [currentCalendarDate, setCurrentCalendarDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState('');
+
+  // Modal State for Edit Trip
+  const [editTripModalOpen, setEditTripModalOpen] = useState(false);
+  const [editTripForm, setEditTripForm] = useState({ name: '', description: '', startDate: '', endDate: '' });
+  const [isDeletingTrip, setIsDeletingTrip] = useState(false);
+
+  // Collapse State for Stops
+  const [collapsedStops, setCollapsedStops] = useState({});
+
+  const toggleStopCollapse = (stopId) => {
+    setCollapsedStops(prev => ({
+      ...prev,
+      [stopId]: !prev[stopId]
+    }));
+  };
 
   // Fetch Trip, Itinerary Stops, and Cities from DB
   useEffect(() => {
@@ -137,6 +156,7 @@ export default function ViewItinerary() {
                 setTrip({
                   id: tripData.id,
                   name: tripData.name || 'Trip Details',
+                  description: tripData.description || '',
                   startDate: sDate,
                   endDate: eDate,
                   budgetLimit: budgetVal,
@@ -288,6 +308,61 @@ export default function ViewItinerary() {
   };
 
   // --- CITY / STOP ACTIONS (Connected to DB API) ---
+  const openEditTripModal = () => {
+    setEditTripForm({
+      name: trip.name,
+      description: trip.description,
+      startDate: trip.startDate,
+      endDate: trip.endDate
+    });
+    setEditTripModalOpen(true);
+  };
+
+  const handleSaveTrip = async () => {
+    try {
+      const res = await fetch(`/api/v1/trips/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(editTripForm)
+      });
+      if (res.ok) {
+        setTrip(prev => ({
+          ...prev,
+          name: editTripForm.name,
+          description: editTripForm.description,
+          startDate: editTripForm.startDate,
+          endDate: editTripForm.endDate
+        }));
+        if (editTripForm.startDate && (!trip.startDate || editTripForm.startDate !== trip.startDate)) {
+          setSelectedDate(editTripForm.startDate);
+          setCurrentCalendarDate(new Date(editTripForm.startDate));
+        }
+      }
+    } catch (e) {
+      console.warn('Backend update trip error:', e);
+    }
+    setEditTripModalOpen(false);
+  };
+
+  const handleDeleteTrip = async () => {
+    if (!window.confirm('Are you sure you want to delete this trip? This action cannot be undone.')) return;
+    
+    setIsDeletingTrip(true);
+    try {
+      const res = await fetch(`/api/v1/trips/${id}`, {
+        method: 'DELETE',
+        credentials: 'include'
+      });
+      if (res.ok) {
+        navigate('/trips');
+      }
+    } catch (e) {
+      console.warn('Backend delete trip error:', e);
+    }
+    setIsDeletingTrip(false);
+  };
+
   const openAddCityModal = () => {
     setEditingStop(null);
     setCityModalStep(1);
@@ -557,6 +632,23 @@ export default function ViewItinerary() {
 
           <div className="flex items-center gap-3">
             <Button 
+              variant="outline"
+              onClick={openEditTripModal}
+              className="w-11 h-11 rounded-2xl p-0 flex items-center justify-center text-secondary-text hover:text-primary hover:border-primary/40 shadow-sm transition-colors"
+              title="Edit Trip"
+            >
+              <Edit3 className="w-5 h-5" />
+            </Button>
+            <Button 
+              variant="outline"
+              onClick={handleDeleteTrip}
+              disabled={isDeletingTrip}
+              className="w-11 h-11 rounded-2xl p-0 flex items-center justify-center text-error hover:text-white hover:bg-error hover:border-error shadow-sm transition-colors"
+              title="Delete Trip"
+            >
+              <Trash2 className="w-5 h-5" />
+            </Button>
+            <Button 
               onClick={openAddCityModal}
               className="rounded-2xl px-6 py-3.5 h-auto text-sm font-semibold shadow-soft flex items-center gap-2"
             >
@@ -760,85 +852,93 @@ export default function ViewItinerary() {
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
+                        <button 
+                          onClick={() => toggleStopCollapse(stop.id)}
+                          className="p-2 rounded-xl text-secondary-text hover:text-primary hover:bg-primary/5 transition-colors cursor-pointer ml-2"
+                          title={collapsedStops[stop.id] ? "Expand Activities" : "Collapse Activities"}
+                        >
+                          {collapsedStops[stop.id] ? <ChevronDown className="w-5 h-5" /> : <ChevronUp className="w-5 h-5" />}
+                        </button>
                       </div>
                     </div>
 
                     {/* Activities inside this City */}
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-secondary-text">
-                          Activities in {stop.city?.name} ({stop.activities.length})
-                        </h4>
-                        <button 
-                          onClick={() => openAddActivityModal(stop)}
-                          className="text-xs font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          Add Activity
-                        </button>
-                      </div>
+                    {!collapsedStops[stop.id] && (
+                      <div className="space-y-3 mt-6">
+                        <div className="flex items-center justify-between">
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-secondary-text">
+                            Activities in {stop.city?.name} ({stop.activities.length})
+                          </h4>
+                          <button 
+                            onClick={() => openAddActivityModal(stop)}
+                            className="text-xs font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            Add Activity
+                          </button>
+                        </div>
 
-                      {stop.activities.length > 0 ? (
-                        <div className="space-y-2.5">
-                          {stop.activities.map((activity) => (
-                            <div 
-                              key={activity.id}
-                              className="p-4 rounded-2xl bg-background border border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-primary/40 transition-colors group/act"
-                            >
-                              <div className="flex items-center gap-3">
-                                {/* Sequential Activity Order */}
-                                <span className="w-6 h-6 rounded-lg bg-surface border border-border text-[11px] font-bold text-secondary-text flex items-center justify-center flex-shrink-0">
-                                  {activity.order}
-                                </span>
-                                <div>
-                                  <h5 className="font-bold text-primary-text text-sm">{activity.name}</h5>
-                                  <div className="flex flex-wrap items-center gap-2.5 text-xs text-secondary-text mt-0.5">
-                                    <span className="flex items-center gap-1">
-                                      <CalendarIcon className="w-3 h-3 text-secondary-text" />
-                                      {activity.activityDate}
-                                    </span>
-                                    <span>•</span>
-                                    <span className="flex items-center gap-1">
-                                      <Clock className="w-3 h-3 text-secondary-text" />
-                                      {activity.startTime} — {activity.endTime}
-                                    </span>
+                        {stop.activities.length > 0 ? (
+                          <div className="space-y-2.5">
+                            {stop.activities.map((activity) => (
+                              <div 
+                                key={activity.id}
+                                className="p-4 rounded-2xl bg-background border border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-primary/40 transition-colors group/act"
+                              >
+                                <div className="flex items-center gap-3">
+                                  {/* Sequential Activity Order */}
+                                  <span className="w-6 h-6 rounded-lg bg-surface border border-border text-[11px] font-bold text-secondary-text flex items-center justify-center flex-shrink-0">
+                                    {activity.order}
+                                  </span>
+                                  <div>
+                                    <h5 className="font-bold text-primary-text text-sm">{activity.name}</h5>
+                                    <div className="flex flex-wrap items-center gap-2.5 text-xs text-secondary-text mt-0.5">
+                                      <span className="flex items-center gap-1">
+                                        <CalendarIcon className="w-3 h-3 text-secondary-text" />
+                                        {activity.activityDate}
+                                      </span>
+                                      <span>•</span>
+                                      <span className="flex items-center gap-1">
+                                        <Clock className="w-3 h-3 text-secondary-text" />
+                                        {activity.startTime} — {activity.endTime}
+                                      </span>
+                                    </div>
                                   </div>
                                 </div>
+
+                                <div className="flex items-center justify-between sm:justify-end gap-4">
+                                  {activity.estimatedCost > 0 ? (
+                                    <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200">
+                                      {activity.estimatedCost} {activity.currencyCode || getCurrencyForCity(stop.city)}
+                                    </span>
+                                  ) : (
+                                    <span className="text-xs font-medium text-secondary-text bg-gray-100 px-2.5 py-1 rounded-xl">
+                                      Free
+                                    </span>
+                                  )}
+
+                                  <button 
+                                    onClick={() => handleDeleteActivity(stop.id, activity.id)}
+                                    className="text-secondary-text hover:text-red-500 p-1.5 rounded-lg opacity-80 group-hover/act:opacity-100 transition-all cursor-pointer"
+                                    title="Delete Activity"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
                               </div>
-
-                              <div className="flex items-center justify-between sm:justify-end gap-4">
-                                {activity.estimatedCost > 0 ? (
-                                  <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200">
-                                    {activity.estimatedCost} {activity.currencyCode || getCurrencyForCity(stop.city)}
-                                  </span>
-                                ) : (
-                                  <span className="text-xs font-medium text-secondary-text bg-gray-100 px-2.5 py-1 rounded-xl">
-                                    Free
-                                  </span>
-                                )}
-
-                                <button 
-                                  onClick={() => handleDeleteActivity(stop.id, activity.id)}
-                                  className="text-secondary-text hover:text-red-500 p-1.5 rounded-lg opacity-80 group-hover/act:opacity-100 transition-all cursor-pointer"
-                                  title="Delete Activity"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <div 
-                          onClick={() => openAddActivityModal(stop)}
-                          className="p-5 rounded-2xl border-2 border-dashed border-border/80 text-center text-xs text-secondary-text hover:border-primary/50 hover:bg-primary/5 transition-all cursor-pointer flex flex-col items-center justify-center gap-1.5"
-                        >
-                          <Plus className="w-4 h-4 text-primary" />
-                          <span>+ Add your first activity in {stop.city?.name}</span>
-                        </div>
-                      )}
-                    </div>
-
+                            ))}
+                          </div>
+                        ) : (
+                          <div 
+                            onClick={() => openAddActivityModal(stop)}
+                            className="p-5 rounded-2xl border-2 border-dashed border-border/80 text-center text-xs text-secondary-text hover:border-primary/50 hover:bg-primary/5 transition-all cursor-pointer flex flex-col items-center justify-center gap-1.5"
+                          >
+                            <Plus className="w-4 h-4 text-primary" />
+                            <span>Add your first activity in {stop.city?.name}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ))}
 
@@ -848,7 +948,7 @@ export default function ViewItinerary() {
                   className="w-full py-5 rounded-3xl border-2 border-dashed border-border/80 bg-surface/50 text-secondary-text hover:border-primary hover:text-primary hover:bg-primary/5 transition-all flex items-center justify-center gap-2 font-semibold cursor-pointer shadow-sm group"
                 >
                   <Plus className="w-5 h-5 transition-transform group-hover:scale-125" />
-                  <span>+ Add Another City to Trip</span>
+                  <span>Add Another City to Trip</span>
                 </button>
 
               </div>
@@ -943,6 +1043,20 @@ export default function ViewItinerary() {
                         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent flex flex-col justify-end p-3 text-white">
                           <span className="font-bold text-sm line-clamp-1">{c.name}</span>
                           <span className="text-[11px] text-white/80 line-clamp-1">{c.country_name}</span>
+                          <div className="flex gap-2 mt-1 items-center">
+                            {c.cost_index && (
+                              <span className="flex items-center gap-0.5 text-[10px] font-medium text-white/90 bg-black/40 px-1.5 py-0.5 rounded backdrop-blur-sm border border-white/10" title="Cost Index">
+                                <DollarSign className="w-3 h-3 text-emerald-400" />
+                                {Number(c.cost_index).toFixed(1)}
+                              </span>
+                            )}
+                            {c.popularity_score && (
+                              <span className="flex items-center gap-0.5 text-[10px] font-medium text-white/90 bg-black/40 px-1.5 py-0.5 rounded backdrop-blur-sm border border-white/10" title="Popularity Score">
+                                <TrendingUp className="w-3 h-3 text-rose-400" />
+                                {Number(c.popularity_score).toFixed(1)}
+                              </span>
+                            )}
+                          </div>
                         </div>
 
                         {isSelected && (
@@ -1012,9 +1126,25 @@ export default function ViewItinerary() {
                       <h3 className="text-3xl md:text-4xl font-extrabold text-white leading-tight">
                         {selectedCity?.name}
                       </h3>
-                      <div className="flex items-center gap-2 text-white/90 text-sm font-medium">
-                        <MapPin className="w-4 h-4 text-accent" />
-                        <span>{selectedCity?.country_name}</span>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <div className="flex items-center gap-2 text-white/90 text-sm font-medium">
+                          <MapPin className="w-4 h-4 text-accent" />
+                          <span>{selectedCity?.country_name}</span>
+                        </div>
+                        <div className="flex gap-2 items-center">
+                          {selectedCity?.cost_index && (
+                            <span className="flex items-center gap-1 text-[11px] font-semibold text-white/90 bg-black/40 px-2 py-0.5 rounded-full backdrop-blur-sm border border-white/10" title="Cost Index">
+                              <DollarSign className="w-3.5 h-3.5 text-emerald-400" />
+                              {Number(selectedCity.cost_index).toFixed(1)}
+                            </span>
+                          )}
+                          {selectedCity?.popularity_score && (
+                            <span className="flex items-center gap-1 text-[11px] font-semibold text-white/90 bg-black/40 px-2 py-0.5 rounded-full backdrop-blur-sm border border-white/10" title="Popularity Score">
+                              <TrendingUp className="w-3.5 h-3.5 text-rose-400" />
+                              {Number(selectedCity.popularity_score).toFixed(1)}
+                            </span>
+                          )}
+                        </div>
                       </div>
                       {selectedCity?.description && (
                         <p className="text-xs text-white/80 leading-relaxed line-clamp-3 pt-1">
@@ -1257,6 +1387,72 @@ export default function ViewItinerary() {
               </Button>
               <Button className="rounded-xl text-xs px-5 shadow-soft" onClick={handleSaveActivity} disabled={!activityName.trim()}>
                 Add Activity
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* EDIT TRIP MODAL */}
+      {editTripModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-surface rounded-3xl border border-border shadow-2xl w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between p-6 border-b border-border/80">
+              <h3 className="text-xl font-bold text-primary-text">Edit Trip</h3>
+              <button onClick={() => setEditTripModalOpen(false)} className="w-8 h-8 rounded-full border border-border flex items-center justify-center text-secondary-text hover:text-primary transition-colors cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            
+            <div className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-primary-text mb-1.5">Trip Name</label>
+                <input 
+                  type="text" 
+                  value={editTripForm.name}
+                  onChange={(e) => setEditTripForm(prev => ({ ...prev, name: e.target.value }))}
+                  className="w-full px-3.5 py-2.5 rounded-2xl bg-surface border border-border focus:border-primary outline-none text-xs text-primary-text font-medium"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-primary-text mb-1.5">Description</label>
+                <textarea 
+                  rows="3"
+                  value={editTripForm.description}
+                  onChange={(e) => setEditTripForm(prev => ({ ...prev, description: e.target.value }))}
+                  className="w-full px-3.5 py-2.5 rounded-2xl bg-surface border border-border focus:border-primary outline-none text-xs text-primary-text resize-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-primary-text mb-1.5">Start Date</label>
+                  <input 
+                    type="date" 
+                    value={editTripForm.startDate}
+                    onChange={(e) => setEditTripForm(prev => ({ ...prev, startDate: e.target.value }))}
+                    className="w-full px-3.5 py-2.5 rounded-2xl bg-surface border border-border focus:border-primary outline-none text-xs text-primary-text font-medium"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-primary-text mb-1.5">End Date</label>
+                  <input 
+                    type="date" 
+                    value={editTripForm.endDate}
+                    onChange={(e) => setEditTripForm(prev => ({ ...prev, endDate: e.target.value }))}
+                    className="w-full px-3.5 py-2.5 rounded-2xl bg-surface border border-border focus:border-primary outline-none text-xs text-primary-text font-medium"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 border-t border-border bg-gray-50/50 flex justify-end gap-3">
+              <Button variant="outline" className="rounded-xl text-xs px-4" onClick={() => setEditTripModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button className="rounded-xl text-xs px-5 shadow-soft" onClick={handleSaveTrip} disabled={!editTripForm.name.trim() || !editTripForm.startDate || !editTripForm.endDate}>
+                Save Changes
               </Button>
             </div>
           </div>
