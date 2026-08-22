@@ -15,11 +15,13 @@ export default function MyTrips() {
     const fetchTrips = async () => {
       try {
         setLoading(true);
-        const res = await fetch('/api/v1/dashboard', { credentials: 'include' });
+        const res = await fetch('/api/v1/trips', { credentials: 'include' });
         const data = await res.json();
-        
+
         if (res.ok && data.data) {
-          setTrips(data.data.trips || []);
+          setTrips(Array.isArray(data.data) ? data.data : []);
+        } else {
+          console.error('Failed to fetch trips:', data.error?.message);
         }
       } catch (error) {
         console.error('Error fetching trips:', error);
@@ -36,10 +38,14 @@ export default function MyTrips() {
     t.description?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  /* The /api/v1/trips endpoint returns camelCase fields */
+  const getStart = (t) => t.startDate || t.start_date;
+  const getEnd = (t) => t.endDate || t.end_date;
+
   const now = new Date();
-  const ongoingTrips = filteredTrips.filter(t => new Date(t.start_date) <= now && new Date(t.end_date) >= now);
-  const upcomingTrips = filteredTrips.filter(t => new Date(t.start_date) > now);
-  const completedTrips = filteredTrips.filter(t => new Date(t.end_date) < now);
+  const ongoingTrips = filteredTrips.filter(t => new Date(getStart(t)) <= now && new Date(getEnd(t)) >= now);
+  const upcomingTrips = filteredTrips.filter(t => new Date(getStart(t)) > now);
+  const completedTrips = filteredTrips.filter(t => new Date(getEnd(t)) < now);
 
   const getStatusBadge = (type) => {
     switch(type) {
@@ -111,9 +117,9 @@ export default function MyTrips() {
                   <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between text-white">
                     <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-black/40 backdrop-blur-md border border-white/20 text-xs font-medium">
                       <Calendar className="w-3.5 h-3.5" />
-                      {new Date(trip.start_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} 
-                      {' — '} 
-                      {new Date(trip.end_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                      {new Date(getStart(trip)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                      {' — '}
+                      {new Date(getEnd(trip)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                     </div>
                   </div>
                 </div>
