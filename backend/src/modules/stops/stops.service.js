@@ -12,6 +12,10 @@ const validateStopDates = (stop, trip) => {
   const stopStart = new Date(stop.startDate);
   const stopEnd = new Date(stop.endDate);
 
+  if (stopStart > stopEnd) {
+    throw new AppError("Stop start date must be on or before its end date.", 422, "INVALID_STOP_DATE_RANGE");
+  }
+
   if (stopStart < tripStart || stopEnd > tripEnd) {
     throw new AppError(
       "Stop dates must be within the trip date range.",
@@ -114,6 +118,24 @@ const updateStop = async (tripId, stopId, userId, data) => {
   const newStart = startDate ? new Date(startDate) : stop.start_date;
   const newEnd = endDate ? new Date(endDate) : stop.end_date;
   validateStopDates({ startDate: newStart, endDate: newEnd }, trip);
+
+  const outOfRangeActivity = await prisma.tripActivity.findFirst({
+    where: {
+      stop_id: stopId,
+      OR: [
+        { activity_date: { lt: newStart } },
+        { activity_date: { gt: newEnd } },
+      ],
+    },
+    select: { id: true },
+  });
+  if (outOfRangeActivity) {
+    throw new AppError(
+      "Stop dates cannot exclude an already scheduled activity.",
+      409,
+      "STOP_CONTAINS_OUT_OF_RANGE_ACTIVITIES"
+    );
+  }
 
   const updated = await prisma.tripStop.update({
     where: { id: stopId },
