@@ -7,8 +7,11 @@ const AppError = require("../../utils/AppError");
 // ─── Resolve share token → trip ───────────────────────────────────────────────
 
 const resolveShare = async (shareToken) => {
-  const share = await prisma.tripShare.findUnique({
-    where: { share_token: shareToken },
+  const share = await prisma.tripShare.findFirst({
+    where: {
+      share_token: shareToken,
+      trip: { deleted_at: null },
+    },
     include: {
       trip: {
         include: {
@@ -122,6 +125,7 @@ const copySharedTrip = async (shareToken, userId, { name } = {}) => {
             start_time: ta.start_time,
             end_time: ta.end_time,
             activity_order: ta.activity_order,
+            category: ta.category,
             estimated_cost: ta.estimated_cost,
             currency_code: ta.currency_code,
             notes: ta.notes,
