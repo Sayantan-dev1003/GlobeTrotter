@@ -62,7 +62,7 @@ const getTripBudget = async (tripId, userId) => {
   // Preserve source currency. Never add amounts from different currencies
   // without an FX rate. Only trip-budget-currency values participate in the
   // single headline total and budget comparison.
-  const baseCurrency = trip.budget_currency || "EUR";
+  const baseCurrency = String(trip.budget_currency || "EUR").toUpperCase();
   const currencyTotals = new Map();
   const ensureCurrency = (code) => {
     const currency = String(code || baseCurrency).toUpperCase();
@@ -106,6 +106,7 @@ const getTripBudget = async (tripId, userId) => {
     }
   }
 
+  const baseBucket = ensureCurrency(baseCurrency);
   const currencyBreakdown = Array.from(currencyTotals.values()).map((bucket) => ({
     currencyCode: bucket.currencyCode,
     totalEstimatedCost: Number(bucket.totalEstimatedCost.toFixed(2)),
@@ -113,7 +114,6 @@ const getTripBudget = async (tripId, userId) => {
       Object.entries(bucket.categoryBreakdown).map(([key, value]) => [key, Number(value.toFixed(2))])
     ),
   }));
-  const baseBucket = ensureCurrency(baseCurrency);
   const totalEstimatedCost = Number(baseBucket.totalEstimatedCost.toFixed(2));
   const categoryBreakdown = Object.fromEntries(
     Object.entries(baseBucket.categoryBreakdown).map(([key, value]) => [key, Number(value.toFixed(2))])
