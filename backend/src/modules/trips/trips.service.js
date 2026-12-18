@@ -273,7 +273,7 @@ const getPublicSharedTrips = async (pagination = { limit: 10, offset: 0 }) => {
 const cloneTrip = async (tripId, userId, newStartDateStr) => {
   await getOwnedTrip(tripId, userId);
 
-  if (typeof newStartDateStr !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(newStartDateStr)) {
+  if (typeof newStartDateStr !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(newStartDateStr)) {
     throw new AppError("A valid new start date in YYYY-MM-DD format is required.", 400, "INVALID_CLONE_START_DATE");
   }
   const newStart = new Date(`${newStartDateStr}T00:00:00.000Z`);
