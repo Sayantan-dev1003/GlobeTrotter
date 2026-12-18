@@ -239,6 +239,17 @@ test("GlobeTrotter core API regression suite", async (t) => {
     assert.equal(copy.response.status, 201, JSON.stringify(copy.data));
     createdIds.trips.push(copy.data.data.tripId);
 
+    const copiedData = await prisma.trip.findUnique({
+      where: { id: copy.data.data.tripId },
+      include: {
+        stops: { include: { trip_activities: true } },
+        expenses: true,
+      },
+    });
+    assert.equal(copiedData.stops.length, 1);
+    assert.equal(copiedData.stops[0].trip_activities.length, 2);
+    assert.equal(copiedData.expenses.length, 2);
+
     const publicTripId = trip.id;
     await api(`/api/v1/trips/${publicTripId}`, { token: owner.token });
     const revoked = await api(`/api/v1/trips/${trip.id}/share/${shareId}`, {
