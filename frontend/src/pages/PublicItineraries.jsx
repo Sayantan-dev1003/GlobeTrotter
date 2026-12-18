@@ -76,7 +76,7 @@ export default function PublicItineraries() {
               <div 
                 key={trip.id} 
                 className="bg-surface rounded-3xl border border-border/80 overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group flex flex-col cursor-pointer"
-                onClick={() => navigate(`/public/trips/${trip.id}`)}
+                onClick={() => navigate(`/share/${trip.shareToken}`)}
               >
                 <div className="h-48 relative overflow-hidden bg-gray-100">
                   <img 
