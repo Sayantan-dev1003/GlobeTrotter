@@ -87,6 +87,7 @@ const copySharedTrip = async (shareToken, userId, { name } = {}) => {
   const share = await resolveShare(shareToken);
   const sourceTrip = share.trip;
 
+  const sourceExpenses = await prisma.expense.findMany({ where: { trip_id: sourceTrip.id } });
   const newTripName = name || `Copy of ${sourceTrip.name}`;
 
   // Create new trip + stops + activities in a transaction
@@ -132,6 +133,28 @@ const copySharedTrip = async (shareToken, userId, { name } = {}) => {
           },
         });
       }
+    }
+
+    if (sourceExpenses.length > 0) {
+      const newStopIds = new Map();
+      for (const newStop of await tx.tripStop.findMany({ where: { trip_id: trip.id }, select: { id: true, stop_order: true } })) {
+        newStopIds.set(newStop.stop_order, newStop.id);
+      }
+      await tx.expense.createMany({
+        data: sourceExpenses.map((expense) => {
+          const sourceStop = sourceTrip.stops.find((stop) => stop.id === expense.stop_id);
+          return {
+            trip_id: trip.id,
+            stop_id: sourceStop ? newStopIds.get(sourceStop.stop_order) : null,
+            expense_date: expense.expense_date,
+            category: expense.category,
+            description: expense.description,
+            amount: expense.amount,
+            currency_code: expense.currency_code,
+            source: expense.source,
+          };
+        }),
+      });
     }
 
     return trip;
