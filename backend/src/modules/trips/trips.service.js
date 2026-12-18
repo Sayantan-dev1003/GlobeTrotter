@@ -286,7 +286,8 @@ const cloneTrip = async (tripId, userId, newStartDateStr) => {
     include: {
       stops: {
         include: { trip_activities: true }
-      }
+      },
+      expenses: true,
     }
   });
 
@@ -346,6 +347,29 @@ const cloneTrip = async (tripId, userId, newStartDateStr) => {
         }));
         await tx.tripActivity.createMany({ data: activitiesData });
       }
+    }
+
+    if (trip.expenses.length > 0) {
+      const newStopIds = new Map();
+      // Map original stops to their cloned rows so stop-scoped expenses remain attached.
+      for (const newStop of await tx.tripStop.findMany({ where: { trip_id: newTrip.id }, select: { id: true, stop_order: true } })) {
+        newStopIds.set(newStop.stop_order, newStop.id);
+      }
+      await tx.expense.createMany({
+        data: trip.expenses.map((expense) => {
+          const sourceStop = trip.stops.find((stop) => stop.id === expense.stop_id);
+          return {
+            trip_id: newTrip.id,
+            stop_id: sourceStop ? newStopIds.get(sourceStop.stop_order) : null,
+            expense_date: addDays(expense.expense_date, diffDays),
+            category: expense.category,
+            description: expense.description,
+            amount: expense.amount,
+            currency_code: expense.currency_code,
+            source: expense.source,
+          };
+        }),
+      });
     }
     return newTrip;
   });
