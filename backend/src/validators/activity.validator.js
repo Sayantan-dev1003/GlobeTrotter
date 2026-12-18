@@ -69,7 +69,11 @@ const updateTripActivitySchema = z.object({
   estimatedCost: z.number().min(0).optional(),
   currencyCode: z.string().length(3).optional(),
   notes: z.string().max(2000).optional(),
-}).superRefine(validateTimeRange);
+}).superRefine((data, ctx) => {
+  if (data.startTime !== undefined && data.endTime !== undefined) {
+    validateTimeRange(data, ctx);
+  }
+});
 
 const reorderActivitiesSchema = z.object({
   activities: z.array(z.object({
