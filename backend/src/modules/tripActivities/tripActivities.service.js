@@ -173,6 +173,20 @@ const updateActivity = async (tripId, stopId, tripActivityId, userId, data) => {
       throw new AppError("endTime must be later than startTime.", 400, "INVALID_ACTIVITY_TIME_RANGE");
     }
 
+    const effectiveOrder = data.order !== undefined ? data.order : existing.activity_order;
+    const orderConflict = await tx.tripActivity.findFirst({
+      where: {
+        stop_id: stopId,
+        activity_date: effectiveDate,
+        activity_order: effectiveOrder,
+        id: { not: tripActivityId },
+      },
+      select: { id: true },
+    });
+    if (orderConflict) {
+      throw new AppError("An activity already uses this order on the selected date.", 409, "ACTIVITY_ORDER_CONFLICT");
+    }
+
     await assertNoScheduleConflict(tx, {
       stopId,
       date: effectiveDate,
@@ -232,9 +246,8 @@ const reorderActivities = async (tripId, stopId, userId, { activities }) => {
   await getStop(tripId, stopId);
 
   const ids = activities.map((item) => item.tripActivityId);
-  const orders = activities.map((item) => item.order);
-  if (new Set(ids).size !== ids.length || new Set(orders).size !== orders.length) {
-    throw new AppError("Activity IDs and order values must be unique.", 400, "INVALID_ACTIVITY_ORDER");
+  if (new Set(ids).size !== ids.length) {
+    throw new AppError("Activity IDs must be unique.", 400, "INVALID_ACTIVITY_ORDER");
   }
 
   await prisma.$transaction(async (tx) => {
@@ -249,10 +262,14 @@ const reorderActivities = async (tripId, stopId, userId, { activities }) => {
     }
 
     const foundById = new Map(found.map((item) => [item.id, item]));
-    const requestedKeys = new Set(activities.map((item) => {
+    const requestedPairs = activities.map((item) => {
       const activity = foundById.get(item.tripActivityId);
       return `${activity.activity_date.toISOString().slice(0, 10)}:${item.order}`;
-    }));
+    });
+    if (new Set(requestedPairs).size !== requestedPairs.length) {
+      throw new AppError("Activity order values must be unique per date.", 400, "INVALID_ACTIVITY_ORDER");
+    }
+    const requestedKeys = new Set(requestedPairs);
     const conflicts = await tx.tripActivity.findMany({
       where: {
         stop_id: stopId,
