@@ -78,6 +78,13 @@ const addActivity = async (tripId, stopId, userId, data) => {
 
   const result = await prisma.$transaction(async (tx) => {
     await lockStop(tx, stopId);
+    const duplicateOrder = await tx.tripActivity.findFirst({
+      where: { stop_id: stopId, activity_date: date, activity_order: order },
+      select: { id: true },
+    });
+    if (duplicateOrder) {
+      throw new AppError("An activity already uses this order on the selected date.", 409, "ACTIVITY_ORDER_CONFLICT");
+    }
     await assertNoScheduleConflict(tx, { stopId, date, startTime, endTime });
 
     let effectiveActivityId = activityId;
@@ -241,7 +248,11 @@ const reorderActivities = async (tripId, stopId, userId, { activities }) => {
       throw new AppError("One or more activities do not belong to this stop.", 404, "TRIP_ACTIVITY_NOT_FOUND");
     }
 
-    const desiredPairs = new Set(found.map((item) => `${item.activity_date.toISOString().slice(0, 10)}`));
+    const foundById = new Map(found.map((item) => [item.id, item]));
+    const requestedKeys = new Set(activities.map((item) => {
+      const activity = foundById.get(item.tripActivityId);
+      return `${activity.activity_date.toISOString().slice(0, 10)}:${item.order}`;
+    }));
     const conflicts = await tx.tripActivity.findMany({
       where: {
         stop_id: stopId,
@@ -249,7 +260,6 @@ const reorderActivities = async (tripId, stopId, userId, { activities }) => {
       },
       select: { activity_date: true, activity_order: true },
     });
-    const requestedKeys = new Set(found.map((item, index) => `${item.activity_date.toISOString().slice(0, 10)}:${activities[index].order}`));
     if (conflicts.some((item) => requestedKeys.has(`${item.activity_date.toISOString().slice(0, 10)}:${item.activity_order}`))) {
       throw new AppError("Requested activity order conflicts with an activity not included in this reorder.", 409, "ACTIVITY_ORDER_CONFLICT");
     }
