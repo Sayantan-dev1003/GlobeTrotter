@@ -269,15 +269,23 @@ test("GlobeTrotter core API regression suite", async (t) => {
 
 after(async () => {
   try {
-    await prisma.tripActivity.deleteMany();
-    await prisma.expense.deleteMany();
-    await prisma.tripShare.deleteMany();
-    await prisma.tripStop.deleteMany();
-    await prisma.trip.deleteMany();
-    await prisma.savedDestination.deleteMany();
-    await prisma.userPreference.deleteMany();
-    if (createdIds.cities.length) await prisma.activity.deleteMany({ where: { city_id: { in: createdIds.cities } } });
-    if (createdIds.cities.length) await prisma.city.deleteMany({ where: { id: { in: createdIds.cities } } });
+    if (createdIds.trips.length) {
+      const tripFilter = { in: createdIds.trips };
+      await prisma.tripActivity.deleteMany({ where: { stop: { trip_id: tripFilter } } });
+      await prisma.expense.deleteMany({ where: { trip_id: tripFilter } });
+      await prisma.tripShare.deleteMany({ where: { trip_id: tripFilter } });
+      await prisma.tripStop.deleteMany({ where: { trip_id: tripFilter } });
+      await prisma.trip.deleteMany({ where: { id: tripFilter } });
+    }
+    if (createdIds.users.length) {
+      const userFilter = { in: createdIds.users };
+      await prisma.savedDestination.deleteMany({ where: { user_id: userFilter } });
+      await prisma.userPreference.deleteMany({ where: { user_id: userFilter } });
+    }
+    if (createdIds.cities.length) {
+      await prisma.activity.deleteMany({ where: { city_id: { in: createdIds.cities } } });
+      await prisma.city.deleteMany({ where: { id: { in: createdIds.cities } } });
+    }
     if (createdIds.users.length) await prisma.user.deleteMany({ where: { id: { in: createdIds.users } } });
   } finally {
     await prisma.$disconnect();
