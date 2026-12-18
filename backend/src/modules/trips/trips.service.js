@@ -134,6 +134,24 @@ const updateTrip = async (tripId, userId, data) => {
     throw new AppError("Trip start date must be on or before its end date.", 422, "INVALID_TRIP_DATE_RANGE");
   }
 
+  const outOfRangeStop = await prisma.tripStop.findFirst({
+    where: {
+      trip_id: tripId,
+      OR: [
+        { start_date: { lt: effectiveStart } },
+        { end_date: { gt: effectiveEnd } },
+      ],
+    },
+    select: { id: true },
+  });
+  if (outOfRangeStop) {
+    throw new AppError(
+      "Trip dates cannot exclude an existing stop. Adjust the stops first.",
+      409,
+      "TRIP_CONTAINS_OUT_OF_RANGE_STOPS"
+    );
+  }
+
   const updated = await prisma.trip.update({
     where: { id: tripId },
     data: {
@@ -172,8 +190,14 @@ const deleteTrip = async (tripId, userId) => {
 // ─── Shared Trips ─────────────────────────────────────────────────────────────
 
 const getMySharedTrips = async (userId, pagination = { limit: 10, offset: 0 }) => {
+  const now = new Date();
   const shares = await prisma.tripShare.findMany({
-    where: { created_by: userId, is_active: true },
+    where: {
+      created_by: userId,
+      is_active: true,
+      OR: [{ expires_at: null }, { expires_at: { gt: now } }],
+      trip: { deleted_at: null },
+    },
     include: { trip: true },
     skip: pagination.offset,
     take: pagination.limit,
@@ -181,7 +205,12 @@ const getMySharedTrips = async (userId, pagination = { limit: 10, offset: 0 }) =
   });
 
   const total = await prisma.tripShare.count({
-    where: { created_by: userId, is_active: true },
+    where: {
+      created_by: userId,
+      is_active: true,
+      OR: [{ expires_at: null }, { expires_at: { gt: now } }],
+      trip: { deleted_at: null },
+    },
   });
 
   const formattedTrips = shares.map(share => {
