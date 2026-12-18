@@ -233,8 +233,11 @@ const removeActivity = async (tripId, stopId, tripActivityId, userId) => {
   await getOwnedTrip(tripId, userId);
   await getStop(tripId, stopId);
 
-  const deleted = await prisma.tripActivity.deleteMany({
-    where: { id: tripActivityId, stop_id: stopId },
+  const deleted = await prisma.$transaction(async (tx) => {
+    await lockStop(tx, stopId);
+    return tx.tripActivity.deleteMany({
+      where: { id: tripActivityId, stop_id: stopId },
+    });
   });
   if (deleted.count === 0) {
     throw new AppError("Trip activity not found.", 404, "TRIP_ACTIVITY_NOT_FOUND");
