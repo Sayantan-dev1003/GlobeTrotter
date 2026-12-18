@@ -172,15 +172,43 @@ const deleteStop = async (tripId, stopId, userId) => {
 const reorderStops = async (tripId, userId, { stops }) => {
   await getOwnedTrip(tripId, userId);
 
-  // Update all stop orders in a transaction
-  await prisma.$transaction(
-    stops.map(({ stopId, order }) =>
-      prisma.tripStop.updateMany({
-        where: { id: stopId, trip_id: tripId },
-        data: { stop_order: order },
-      })
-    )
-  );
+  const ids = stops.map((item) => item.stopId);
+  const orders = stops.map((item) => item.order);
+  if (new Set(ids).size !== ids.length || new Set(orders).size !== orders.length) {
+    throw new AppError("Stop IDs and order values must be unique.", 400, "INVALID_STOP_ORDER");
+  }
+
+  await prisma.$transaction(async (tx) => {
+    const found = await tx.tripStop.findMany({
+      where: { trip_id: tripId, id: { in: ids } },
+      select: { id: true },
+    });
+    if (found.length !== ids.length) {
+      throw new AppError("One or more stops do not belong to this trip.", 404, "STOP_NOT_FOUND");
+    }
+
+    const conflicts = await tx.tripStop.findMany({
+      where: { trip_id: tripId, id: { notIn: ids }, stop_order: { in: orders } },
+      select: { id: true },
+    });
+    if (conflicts.length > 0) {
+      throw new AppError("Requested stop order conflicts with stops not included in this reorder.", 409, "STOP_ORDER_CONFLICT");
+    }
+
+    // Temporary negative positions avoid unique-key collisions during swaps.
+    for (let index = 0; index < stops.length; index++) {
+      await tx.tripStop.update({
+        where: { id: ids[index] },
+        data: { stop_order: -(index + 1) },
+      });
+    }
+    for (let index = 0; index < stops.length; index++) {
+      await tx.tripStop.update({
+        where: { id: ids[index] },
+        data: { stop_order: orders[index] },
+      });
+    }
+  });
 
   return { tripId, stops };
 };
