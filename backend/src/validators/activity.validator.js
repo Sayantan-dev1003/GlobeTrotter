@@ -81,16 +81,11 @@ const reorderActivitiesSchema = z.object({
     order: z.number().int().min(1),
   })).min(1).superRefine((items, ctx) => {
     const ids = new Set();
-    const orders = new Set();
     items.forEach((item, index) => {
       if (ids.has(item.tripActivityId)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Activity IDs must be unique", path: [index, "tripActivityId"] });
       }
-      if (orders.has(item.order)) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Activity order values must be unique", path: [index, "order"] });
-      }
       ids.add(item.tripActivityId);
-      orders.add(item.order);
     });
   }),
 });
