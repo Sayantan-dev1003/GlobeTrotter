@@ -12,7 +12,12 @@ const createShare = async (tripId, userId, { expiresAt } = {}) => {
   await getOwnedTrip(tripId, userId);
 
   let share = await prisma.tripShare.findFirst({
-    where: { trip_id: tripId, created_by: userId, is_active: true },
+    where: {
+      trip_id: tripId,
+      created_by: userId,
+      is_active: true,
+      OR: [{ expires_at: null }, { expires_at: { gt: new Date() } }],
+    },
   });
 
   if (!share) {
