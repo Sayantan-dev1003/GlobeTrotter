@@ -38,7 +38,7 @@ const resolveShare = async (shareToken) => {
 
   if (!share) throw new AppError("Shared itinerary not found.", 404, "SHARE_NOT_FOUND");
   if (!share.is_active) throw new AppError("This share link is no longer active.", 403, "SHARE_INACTIVE");
-  if (share.expires_at && new Date(share.expires_at) < new Date()) {
+  if (share.expires_at && new Date(share.expires_at).getTime() <= Date.now()) {
     throw new AppError("This share link has expired.", 403, "SHARE_EXPIRED");
   }
 
