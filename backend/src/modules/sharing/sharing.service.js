@@ -11,6 +11,13 @@ const env = require("../../config/env");
 const createShare = async (tripId, userId, { expiresAt } = {}) => {
   await getOwnedTrip(tripId, userId);
 
+  if (expiresAt !== undefined) {
+    const expiry = new Date(expiresAt);
+    if (Number.isNaN(expiry.getTime()) || expiry.getTime() <= Date.now()) {
+      throw new AppError("Share expiry must be a valid future date.", 400, "INVALID_SHARE_EXPIRY");
+    }
+  }
+
   let share = await prisma.tripShare.findFirst({
     where: {
       trip_id: tripId,
