@@ -45,6 +45,10 @@ const updateTripSchema = z
     }
   );
 
+const cloneTripSchema = z.object({
+  newStartDate: dateString,
+});
+
 const updateBudgetSchema = z.object({
   budgetLimit: z.number().positive(),
   budgetCurrency: z.string().length(3),
@@ -66,5 +70,6 @@ const validate = (schema) => (req, res, next) => {
 module.exports = {
   validateCreateTrip: validate(createTripSchema),
   validateUpdateTrip: validate(updateTripSchema),
+  validateCloneTrip: validate(cloneTripSchema),
   validateUpdateBudget: validate(updateBudgetSchema),
 };
