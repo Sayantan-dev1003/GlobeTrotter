@@ -4,7 +4,7 @@ const { z } = require("zod");
 const AppError = require("../utils/AppError");
 
 const isRealDate = (value) => {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00.000Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 };
@@ -15,7 +15,7 @@ const dateString = z
 
 const timeString = z
   .string()
-  .regex(/^\\d{2}:\\d{2}(:\\d{2})?$/, "Time must be in HH:MM or HH:MM:SS format")
+  .regex(/^\d{2}:\d{2}(:\d{2})?$/, "Time must be in HH:MM or HH:MM:SS format")
   .refine((value) => {
     const [hours, minutes, seconds = "0"] = value.split(":").map(Number);
     return hours <= 23 && minutes <= 59 && seconds <= 59;
