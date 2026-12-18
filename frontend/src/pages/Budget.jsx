@@ -144,6 +144,28 @@ export default function Budget() {
       subtitle="Compare your planned budget against actual activity and trip spending."
     >
       <div className="p-4 lg:p-8 max-w-7xl mx-auto w-full pb-24 lg:pb-8 space-y-8">
+        {budgetData?.hasUnconvertedAmounts && (
+          <section
+            role="status"
+            className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-amber-950"
+          >
+            <h3 className="text-sm font-bold">Some expenses use other currencies</h3>
+            <p className="mt-1 text-xs leading-5">
+              The headline total and budget comparison include only {budgetData.currencyCode}.
+              Other amounts are shown separately; no exchange rate has been assumed.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {budgetData.unconvertedCurrencies.map((item) => (
+                <span
+                  key={item.currencyCode}
+                  className="rounded-lg border border-amber-200 bg-white/80 px-3 py-1.5 text-xs font-semibold"
+                >
+                  {item.totalEstimatedCost.toLocaleString()} {item.currencyCode}
+                </span>
+              ))}
+            </div>
+          </section>
+        )}
         
         {/* ─── ENHANCED CUSTOM TRIP SELECTOR ─── */}
         <div className="relative" ref={dropdownRef}>
