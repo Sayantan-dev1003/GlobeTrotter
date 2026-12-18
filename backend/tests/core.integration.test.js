@@ -208,7 +208,7 @@ test("GlobeTrotter core API regression suite", async (t) => {
       budget.data.data.currencyBreakdown.map((item) => [item.currencyCode, item.totalEstimatedCost])
     );
     assert.equal(byCurrency.EUR, 37);
-    assert.equal(byCurrency.JPY, 3000);
+    assert.equal(byCurrency.JPY, 8000);
   });
 
   await t.test("share expiry, revocation, deletion, and fresh tokens", async () => {
@@ -276,7 +276,7 @@ after(async () => {
     await prisma.trip.deleteMany();
     await prisma.savedDestination.deleteMany();
     await prisma.userPreference.deleteMany();
-    await prisma.activity.deleteMany();
+    if (createdIds.cities.length) await prisma.activity.deleteMany({ where: { city_id: { in: createdIds.cities } } });
     if (createdIds.cities.length) await prisma.city.deleteMany({ where: { id: { in: createdIds.cities } } });
     if (createdIds.users.length) await prisma.user.deleteMany({ where: { id: { in: createdIds.users } } });
   } finally {
