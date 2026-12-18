@@ -50,6 +50,8 @@ const getTripBudget = async (tripId, userId) => {
               id: true,
               name: true,
               type: true,
+              category: true,
+              currency_code: true,
             },
           },
         },
