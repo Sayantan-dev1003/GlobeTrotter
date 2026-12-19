@@ -11,33 +11,34 @@ const env = require("../../config/env");
 const createShare = async (tripId, userId, { expiresAt } = {}) => {
   await getOwnedTrip(tripId, userId);
 
+  if (expiresAt !== undefined) {
+    const expiry = new Date(expiresAt);
+    if (Number.isNaN(expiry.getTime()) || expiry.getTime() <= Date.now()) {
+      throw new AppError("Share expiry must be a valid future date.", 400, "INVALID_SHARE_EXPIRY");
+    }
+  }
+
   let share = await prisma.tripShare.findFirst({
-    where: { trip_id: tripId, created_by: userId, is_active: true },
+    where: {
+      trip_id: tripId,
+      created_by: userId,
+      is_active: true,
+      OR: [{ expires_at: null }, { expires_at: { gt: new Date() } }],
+    },
   });
 
   if (!share) {
-    // Check if there is an inactive share we can reactivate
-    const inactiveShare = await prisma.tripShare.findFirst({
-      where: { trip_id: tripId, created_by: userId },
+    // Expired/revoked tokens must never become valid again.
+    const share_token = nanoid(32);
+    share = await prisma.tripShare.create({
+      data: {
+        trip_id: tripId,
+        share_token,
+        is_active: true,
+        created_by: userId,
+        expires_at: expiresAt ? new Date(expiresAt) : null,
+      },
     });
-
-    if (inactiveShare) {
-      share = await prisma.tripShare.update({
-        where: { id: inactiveShare.id },
-        data: { is_active: true, expires_at: expiresAt ? new Date(expiresAt) : null },
-      });
-    } else {
-      const share_token = nanoid(32);
-      share = await prisma.tripShare.create({
-        data: {
-          trip_id: tripId,
-          share_token,
-          is_active: true,
-          created_by: userId,
-          expires_at: expiresAt ? new Date(expiresAt) : null,
-        },
-      });
-    }
   }
 
   return {

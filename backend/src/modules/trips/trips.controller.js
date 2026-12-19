@@ -72,7 +72,7 @@ const getPublicSharedTrips = async (req, res, next) => {
 
 const cloneTrip = async (req, res, next) => {
   try {
-    const trip = await tripsService.cloneTrip(req.params.tripId, req.user.id, req.body.newStartDate);
+    const trip = await tripsService.cloneTrip(req.params.tripId, req.user.id, req.validatedBody.newStartDate);
     return sendSuccess(res, trip, 201);
   } catch (err) {
     next(err);

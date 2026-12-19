@@ -11,6 +11,7 @@ import ViewItinerary from './pages/ViewItinerary';
 import Settings from './pages/Settings';
 import YourItineraries from './pages/YourItineraries';
 import PublicItineraries from './pages/PublicItineraries';
+import PublicSharedTrip from './pages/PublicSharedTrip';
 import Budget from './pages/Budget';
 
 function App() {
@@ -45,6 +46,7 @@ function App() {
         <Route path="/trips/:id" element={<ViewItinerary />} />
         <Route path="/shared-itineraries" element={<YourItineraries />} />
         <Route path="/public-itineraries" element={<PublicItineraries />} />
+        <Route path="/share/:shareToken" element={<PublicSharedTrip />} />
         <Route path="/public/trips/:id" element={<DetailedViewItinerary isPublicMode={true} />} />
         <Route path="/budget" element={<Budget />} />
         <Route path="/settings" element={<Settings />} />

@@ -128,6 +128,30 @@ const updateTrip = async (tripId, userId, data) => {
   const trip = await getOwnedTrip(tripId, userId);
   const { name, description, startDate, endDate, coverPhotoUrl, budgetLimit, budgetCurrency } = data;
 
+  const effectiveStart = startDate ? new Date(`${startDate}T00:00:00.000Z`) : new Date(trip.start_date);
+  const effectiveEnd = endDate ? new Date(`${endDate}T00:00:00.000Z`) : new Date(trip.end_date);
+  if (Number.isNaN(effectiveStart.getTime()) || Number.isNaN(effectiveEnd.getTime()) || effectiveStart > effectiveEnd) {
+    throw new AppError("Trip start date must be on or before its end date.", 422, "INVALID_TRIP_DATE_RANGE");
+  }
+
+  const outOfRangeStop = await prisma.tripStop.findFirst({
+    where: {
+      trip_id: tripId,
+      OR: [
+        { start_date: { lt: effectiveStart } },
+        { end_date: { gt: effectiveEnd } },
+      ],
+    },
+    select: { id: true },
+  });
+  if (outOfRangeStop) {
+    throw new AppError(
+      "Trip dates cannot exclude an existing stop. Adjust the stops first.",
+      409,
+      "TRIP_CONTAINS_OUT_OF_RANGE_STOPS"
+    );
+  }
+
   const updated = await prisma.trip.update({
     where: { id: tripId },
     data: {
@@ -166,8 +190,14 @@ const deleteTrip = async (tripId, userId) => {
 // ─── Shared Trips ─────────────────────────────────────────────────────────────
 
 const getMySharedTrips = async (userId, pagination = { limit: 10, offset: 0 }) => {
+  const now = new Date();
   const shares = await prisma.tripShare.findMany({
-    where: { created_by: userId, is_active: true },
+    where: {
+      created_by: userId,
+      is_active: true,
+      OR: [{ expires_at: null }, { expires_at: { gt: now } }],
+      trip: { deleted_at: null },
+    },
     include: { trip: true },
     skip: pagination.offset,
     take: pagination.limit,
@@ -175,7 +205,12 @@ const getMySharedTrips = async (userId, pagination = { limit: 10, offset: 0 }) =
   });
 
   const total = await prisma.tripShare.count({
-    where: { created_by: userId, is_active: true },
+    where: {
+      created_by: userId,
+      is_active: true,
+      OR: [{ expires_at: null }, { expires_at: { gt: now } }],
+      trip: { deleted_at: null },
+    },
   });
 
   const formattedTrips = shares.map(share => {
@@ -198,17 +233,21 @@ const getMySharedTrips = async (userId, pagination = { limit: 10, offset: 0 }) =
 };
 
 const getPublicSharedTrips = async (pagination = { limit: 10, offset: 0 }) => {
+  const now = new Date();
+  const publicShareWhere = {
+    is_active: true,
+    OR: [{ expires_at: null }, { expires_at: { gt: now } }],
+    trip: { deleted_at: null },
+  };
   const shares = await prisma.tripShare.findMany({
-    where: { is_active: true },
+    where: publicShareWhere,
     include: { trip: true },
     skip: pagination.offset,
     take: pagination.limit,
     orderBy: { created_at: "desc" },
   });
 
-  const total = await prisma.tripShare.count({
-    where: { is_active: true },
-  });
+  const total = await prisma.tripShare.count({ where: publicShareWhere });
 
   const formattedTrips = shares.map(share => {
     const t = share.trip;
@@ -232,27 +271,36 @@ const getPublicSharedTrips = async (pagination = { limit: 10, offset: 0 }) => {
 // ─── Clone Trip ───────────────────────────────────────────────────────────────
 
 const cloneTrip = async (tripId, userId, newStartDateStr) => {
+  await getOwnedTrip(tripId, userId);
+
+  if (typeof newStartDateStr !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(newStartDateStr)) {
+    throw new AppError("A valid new start date in YYYY-MM-DD format is required.", 400, "INVALID_CLONE_START_DATE");
+  }
+  const newStart = new Date(`${newStartDateStr}T00:00:00.000Z`);
+  if (Number.isNaN(newStart.getTime()) || newStart.toISOString().slice(0, 10) !== newStartDateStr) {
+    throw new AppError("A valid new start date in YYYY-MM-DD format is required.", 400, "INVALID_CLONE_START_DATE");
+  }
+
   const trip = await prisma.trip.findFirst({
     where: { id: tripId, deleted_at: null },
     include: {
       stops: {
         include: { trip_activities: true }
-      }
+      },
+      expenses: true,
     }
   });
 
   if (!trip) throw new AppError("Original trip not found.", 404, "TRIP_NOT_FOUND");
 
   const originalStart = new Date(trip.start_date);
-  const newStart = new Date(newStartDateStr);
-  
   const diffTime = newStart.getTime() - originalStart.getTime();
   const diffDays = Math.round(diffTime / (1000 * 3600 * 24));
 
   const addDays = (date, days) => {
     if (!date) return null;
     const d = new Date(date);
-    d.setDate(d.getDate() + days);
+    d.setUTCDate(d.getUTCDate() + days);
     return d;
   };
 
@@ -292,12 +340,36 @@ const cloneTrip = async (tripId, userId, newStartDateStr) => {
           start_time: act.start_time,
           end_time: act.end_time,
           activity_order: act.activity_order,
+          category: act.category,
           estimated_cost: act.estimated_cost,
           currency_code: act.currency_code,
           notes: act.notes
         }));
         await tx.tripActivity.createMany({ data: activitiesData });
       }
+    }
+
+    if (trip.expenses.length > 0) {
+      const newStopIds = new Map();
+      // Map original stops to their cloned rows so stop-scoped expenses remain attached.
+      for (const newStop of await tx.tripStop.findMany({ where: { trip_id: newTrip.id }, select: { id: true, stop_order: true } })) {
+        newStopIds.set(newStop.stop_order, newStop.id);
+      }
+      await tx.expense.createMany({
+        data: trip.expenses.map((expense) => {
+          const sourceStop = trip.stops.find((stop) => stop.id === expense.stop_id);
+          return {
+            trip_id: newTrip.id,
+            stop_id: sourceStop ? newStopIds.get(sourceStop.stop_order) : null,
+            expense_date: addDays(expense.expense_date, diffDays),
+            category: expense.category,
+            description: expense.description,
+            amount: expense.amount,
+            currency_code: expense.currency_code,
+            source: expense.source,
+          };
+        }),
+      });
     }
     return newTrip;
   });

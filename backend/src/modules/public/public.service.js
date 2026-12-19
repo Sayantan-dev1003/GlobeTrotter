@@ -7,8 +7,11 @@ const AppError = require("../../utils/AppError");
 // ─── Resolve share token → trip ───────────────────────────────────────────────
 
 const resolveShare = async (shareToken) => {
-  const share = await prisma.tripShare.findUnique({
-    where: { share_token: shareToken },
+  const share = await prisma.tripShare.findFirst({
+    where: {
+      share_token: shareToken,
+      trip: { deleted_at: null },
+    },
     include: {
       trip: {
         include: {
@@ -35,7 +38,7 @@ const resolveShare = async (shareToken) => {
 
   if (!share) throw new AppError("Shared itinerary not found.", 404, "SHARE_NOT_FOUND");
   if (!share.is_active) throw new AppError("This share link is no longer active.", 403, "SHARE_INACTIVE");
-  if (share.expires_at && new Date(share.expires_at) < new Date()) {
+  if (share.expires_at && new Date(share.expires_at).getTime() <= Date.now()) {
     throw new AppError("This share link has expired.", 403, "SHARE_EXPIRED");
   }
 
@@ -84,6 +87,7 @@ const copySharedTrip = async (shareToken, userId, { name } = {}) => {
   const share = await resolveShare(shareToken);
   const sourceTrip = share.trip;
 
+  const sourceExpenses = await prisma.expense.findMany({ where: { trip_id: sourceTrip.id } });
   const newTripName = name || `Copy of ${sourceTrip.name}`;
 
   // Create new trip + stops + activities in a transaction
@@ -122,12 +126,35 @@ const copySharedTrip = async (shareToken, userId, { name } = {}) => {
             start_time: ta.start_time,
             end_time: ta.end_time,
             activity_order: ta.activity_order,
+            category: ta.category,
             estimated_cost: ta.estimated_cost,
             currency_code: ta.currency_code,
             notes: ta.notes,
           },
         });
       }
+    }
+
+    if (sourceExpenses.length > 0) {
+      const newStopIds = new Map();
+      for (const newStop of await tx.tripStop.findMany({ where: { trip_id: trip.id }, select: { id: true, stop_order: true } })) {
+        newStopIds.set(newStop.stop_order, newStop.id);
+      }
+      await tx.expense.createMany({
+        data: sourceExpenses.map((expense) => {
+          const sourceStop = sourceTrip.stops.find((stop) => stop.id === expense.stop_id);
+          return {
+            trip_id: trip.id,
+            stop_id: sourceStop ? newStopIds.get(sourceStop.stop_order) : null,
+            expense_date: expense.expense_date,
+            category: expense.category,
+            description: expense.description,
+            amount: expense.amount,
+            currency_code: expense.currency_code,
+            source: expense.source,
+          };
+        }),
+      });
     }
 
     return trip;

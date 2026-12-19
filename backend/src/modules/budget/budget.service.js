@@ -50,6 +50,8 @@ const getTripBudget = async (tripId, userId) => {
               id: true,
               name: true,
               type: true,
+              category: true,
+              currency_code: true,
             },
           },
         },
@@ -57,50 +59,66 @@ const getTripBudget = async (tripId, userId) => {
     },
   });
 
-  // Category totals
-  const categoryBreakdown = {
-    transport: 0,
-    stay: 0,
-    activities: 0,
-    meals: 0,
-    other: 0,
+  // Preserve source currency. Never add amounts from different currencies
+  // without an FX rate. Only trip-budget-currency values participate in the
+  // single headline total and budget comparison.
+  const baseCurrency = String(trip.budget_currency || "EUR").toUpperCase();
+  const currencyTotals = new Map();
+  const ensureCurrency = (code) => {
+    const currency = String(code || baseCurrency).toUpperCase();
+    if (!currencyTotals.has(currency)) {
+      currencyTotals.set(currency, {
+        currencyCode: currency,
+        totalEstimatedCost: 0,
+        categoryBreakdown: { transport: 0, stay: 0, activities: 0, meals: 0, other: 0 },
+      });
+    }
+    return currencyTotals.get(currency);
+  };
+  const dailyMap = new Map();
+  const addAmount = (currencyCode, category, amount, date) => {
+    const currency = String(currencyCode || baseCurrency).toUpperCase();
+    const bucket = ensureCurrency(currency);
+    const catKey = normalizeCategory(category);
+    bucket.totalEstimatedCost += amount;
+    bucket.categoryBreakdown[catKey] += amount;
+
+    if (date) {
+      const dateKey = date.toISOString().split("T")[0];
+      if (!dailyMap.has(dateKey)) dailyMap.set(dateKey, new Map());
+      const byCurrency = dailyMap.get(dateKey);
+      byCurrency.set(currency, (byCurrency.get(currency) || 0) + amount);
+    }
   };
 
-  let totalEstimatedCost = 0;
-  const dailyMap = new Map();
-
-  // Process expense records
   for (const exp of expenses) {
-    const amount = Number(exp.amount) || 0;
-    totalEstimatedCost += amount;
-    const catKey = normalizeCategory(exp.category);
-    categoryBreakdown[catKey] += amount;
-
-    if (exp.expense_date) {
-      const dateKey = exp.expense_date.toISOString().split("T")[0];
-      dailyMap.set(dateKey, (dailyMap.get(dateKey) || 0) + amount);
-    }
+    addAmount(exp.currency_code, exp.category, Number(exp.amount) || 0, exp.expense_date);
   }
 
-  // Process trip activities
   let totalActivitiesCount = 0;
   for (const stop of stops) {
     for (const ta of stop.trip_activities) {
       totalActivitiesCount++;
       const cost = Number(ta.estimated_cost) || 0;
       if (cost > 0) {
-        totalEstimatedCost += cost;
-        const catKey = normalizeCategory(ta.category || ta.activity?.category || ta.activity?.type);
-        categoryBreakdown[catKey] += cost;
-
-        if (ta.activity_date) {
-          const dateKey = ta.activity_date.toISOString().split("T")[0];
-          dailyMap.set(dateKey, (dailyMap.get(dateKey) || 0) + cost);
-        }
+        addAmount(ta.currency_code || ta.activity?.currency_code, ta.category || ta.activity?.category || ta.activity?.type, cost, ta.activity_date);
       }
     }
   }
 
+  const baseBucket = ensureCurrency(baseCurrency);
+  const currencyBreakdown = Array.from(currencyTotals.values()).map((bucket) => ({
+    currencyCode: bucket.currencyCode,
+    totalEstimatedCost: Number(bucket.totalEstimatedCost.toFixed(2)),
+    categoryBreakdown: Object.fromEntries(
+      Object.entries(bucket.categoryBreakdown).map(([key, value]) => [key, Number(value.toFixed(2))])
+    ),
+  }));
+  const totalEstimatedCost = Number(baseBucket.totalEstimatedCost.toFixed(2));
+  const categoryBreakdown = Object.fromEntries(
+    Object.entries(baseBucket.categoryBreakdown).map(([key, value]) => [key, Number(value.toFixed(2))])
+  );
+  const unconvertedCurrencies = currencyBreakdown.filter((bucket) => bucket.currencyCode !== baseCurrency);
   // Trip duration in days
   const startDate = new Date(trip.start_date);
   const endDate = new Date(trip.end_date);
@@ -124,10 +142,16 @@ const getTripBudget = async (tripId, userId) => {
   allDates.sort();
 
   const dailyBreakdown = allDates.map((date) => {
-    const cost = parseFloat((dailyMap.get(date) || 0).toFixed(2));
+    const byCurrency = dailyMap.get(date) || new Map();
+    const currencyBreakdown = Object.fromEntries(
+      Array.from(byCurrency.entries()).map(([code, value]) => [code, Number(value.toFixed(2))])
+    );
+    const cost = Number((byCurrency.get(baseCurrency) || 0).toFixed(2));
     return {
       date,
       estimatedCost: cost,
+      currencyCode: baseCurrency,
+      currencyBreakdown,
       budgetLimit: dailyBudgetLimit ? parseFloat(dailyBudgetLimit.toFixed(2)) : null,
       overBudget: dailyBudgetLimit ? cost > dailyBudgetLimit : false,
     };
@@ -136,9 +160,12 @@ const getTripBudget = async (tripId, userId) => {
   return {
     tripId,
     tripName: trip.name,
-    currencyCode: trip.budget_currency || "EUR",
+    currencyCode: baseCurrency,
     budgetLimit: trip.budget_limit ? Number(trip.budget_limit) : null,
-    totalEstimatedCost: parseFloat(totalEstimatedCost.toFixed(2)),
+    totalEstimatedCost,
+    currencyBreakdown,
+    hasUnconvertedAmounts: unconvertedCurrencies.length > 0,
+    unconvertedCurrencies,
     averageCostPerDay: parseFloat(averageCostPerDay.toFixed(2)),
     tripDays,
     totalActivitiesCount,

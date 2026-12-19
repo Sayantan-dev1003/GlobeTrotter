@@ -308,7 +308,7 @@ export default function DetailedViewItinerary({ isPublicMode = false }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ startDate: cloneStartDate })
+        body: JSON.stringify({ newStartDate: cloneStartDate })
       });
       const data = await res.json();
       if (res.ok && data.data?.id) {

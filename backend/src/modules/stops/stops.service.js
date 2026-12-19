@@ -12,6 +12,10 @@ const validateStopDates = (stop, trip) => {
   const stopStart = new Date(stop.startDate);
   const stopEnd = new Date(stop.endDate);
 
+  if (stopStart > stopEnd) {
+    throw new AppError("Stop start date must be on or before its end date.", 422, "INVALID_STOP_DATE_RANGE");
+  }
+
   if (stopStart < tripStart || stopEnd > tripEnd) {
     throw new AppError(
       "Stop dates must be within the trip date range.",
@@ -115,6 +119,24 @@ const updateStop = async (tripId, stopId, userId, data) => {
   const newEnd = endDate ? new Date(endDate) : stop.end_date;
   validateStopDates({ startDate: newStart, endDate: newEnd }, trip);
 
+  const outOfRangeActivity = await prisma.tripActivity.findFirst({
+    where: {
+      stop_id: stopId,
+      OR: [
+        { activity_date: { lt: newStart } },
+        { activity_date: { gt: newEnd } },
+      ],
+    },
+    select: { id: true },
+  });
+  if (outOfRangeActivity) {
+    throw new AppError(
+      "Stop dates cannot exclude an already scheduled activity.",
+      409,
+      "STOP_CONTAINS_OUT_OF_RANGE_ACTIVITIES"
+    );
+  }
+
   const updated = await prisma.tripStop.update({
     where: { id: stopId },
     data: {
@@ -150,15 +172,43 @@ const deleteStop = async (tripId, stopId, userId) => {
 const reorderStops = async (tripId, userId, { stops }) => {
   await getOwnedTrip(tripId, userId);
 
-  // Update all stop orders in a transaction
-  await prisma.$transaction(
-    stops.map(({ stopId, order }) =>
-      prisma.tripStop.updateMany({
-        where: { id: stopId, trip_id: tripId },
-        data: { stop_order: order },
-      })
-    )
-  );
+  const ids = stops.map((item) => item.stopId);
+  const orders = stops.map((item) => item.order);
+  if (new Set(ids).size !== ids.length || new Set(orders).size !== orders.length) {
+    throw new AppError("Stop IDs and order values must be unique.", 400, "INVALID_STOP_ORDER");
+  }
+
+  await prisma.$transaction(async (tx) => {
+    const found = await tx.tripStop.findMany({
+      where: { trip_id: tripId, id: { in: ids } },
+      select: { id: true },
+    });
+    if (found.length !== ids.length) {
+      throw new AppError("One or more stops do not belong to this trip.", 404, "STOP_NOT_FOUND");
+    }
+
+    const conflicts = await tx.tripStop.findMany({
+      where: { trip_id: tripId, id: { notIn: ids }, stop_order: { in: orders } },
+      select: { id: true },
+    });
+    if (conflicts.length > 0) {
+      throw new AppError("Requested stop order conflicts with stops not included in this reorder.", 409, "STOP_ORDER_CONFLICT");
+    }
+
+    // Temporary negative positions avoid unique-key collisions during swaps.
+    for (let index = 0; index < stops.length; index++) {
+      await tx.tripStop.update({
+        where: { id: ids[index] },
+        data: { stop_order: -(index + 1) },
+      });
+    }
+    for (let index = 0; index < stops.length; index++) {
+      await tx.tripStop.update({
+        where: { id: ids[index] },
+        data: { stop_order: orders[index] },
+      });
+    }
+  });
 
   return { tripId, stops };
 };

@@ -93,16 +93,13 @@ export default function CreateTrip() {
       if (response.ok && data.data) {
         navigate('/trips');
       } else {
-        // Fallback for demo / offline DB: still navigate to trips after small delay
-        if (data.message) {
-          console.warn('Backend returned message:', data.message);
-        }
-        navigate('/trips');
+        setErrorMessage(
+          data.error?.message || data.message || 'Trip could not be created. Please review your details and try again.'
+        );
       }
     } catch (err) {
       console.error('Error creating trip:', err);
-      // Fallback for frontend flow demo
-      navigate('/trips');
+      setErrorMessage(err.message || 'Unable to reach the server. Please try again.');
     } finally {
       setLoading(false);
     }

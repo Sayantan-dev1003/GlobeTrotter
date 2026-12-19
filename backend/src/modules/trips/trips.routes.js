@@ -4,7 +4,7 @@ const express = require("express");
 const router = express.Router();
 const controller = require("./trips.controller");
 const { protect } = require("../../middleware/auth.middleware");
-const { validateCreateTrip, validateUpdateTrip } = require("../../validators/trip.validator");
+const { validateCreateTrip, validateUpdateTrip, validateCloneTrip } = require("../../validators/trip.validator");
 
 // All trip routes are protected
 router.use(protect);
@@ -25,7 +25,7 @@ router.get("/shared/public", controller.getPublicSharedTrips);
 router.get("/:tripId", controller.getTrip);
 
 // POST /api/v1/trips/:tripId/clone
-router.post("/:tripId/clone", controller.cloneTrip);
+router.post("/:tripId/clone", validateCloneTrip, controller.cloneTrip);
 
 // PATCH /api/v1/trips/:tripId
 router.patch("/:tripId", validateUpdateTrip, controller.updateTrip);

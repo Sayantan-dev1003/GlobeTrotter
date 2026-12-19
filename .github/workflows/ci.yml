@@ -1,0 +1,76 @@
+name: GlobeTrotter CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: globetrotter_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d globetrotter_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/globetrotter_test?schema=public
+      JWT_SECRET: isolated-ci-secret-not-for-production
+      JWT_EXPIRES_IN: 1h
+      NODE_ENV: test
+      COOKIE_SECURE: "false"
+      FRONTEND_URL: http://localhost:5173
+      APP_URL: http://localhost:5173
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci --prefix backend
+
+      - name: Install frontend dependencies
+        run: npm ci --prefix frontend
+
+      - name: Generate Prisma Client
+        working-directory: backend
+        run: npx prisma generate
+
+      - name: Create isolated database schema
+        working-directory: backend
+        run: npx prisma db push --skip-generate
+
+      - name: Check backend JavaScript syntax
+        run: |
+          find backend/src backend/tests -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+
+      - name: Run backend integration tests
+        run: npm test --prefix backend
+
+      - name: Lint frontend
+        run: npm run lint --prefix frontend
+
+      - name: Build frontend
+        run: npm run build --prefix frontend
